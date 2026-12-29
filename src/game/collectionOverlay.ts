@@ -230,11 +230,6 @@ export class CollectionOverlayRenderer {
   private renderShelfBody(body: HTMLElement, state: GameState, cb: OverlayCallbacks): void {
     const s = getStrings(state.locale);
 
-    const hint = document.createElement('p');
-    hint.className = 'shelf-hint';
-    hint.textContent = s.shelfHint;
-    body.appendChild(hint);
-
     const bgRow = document.createElement('div');
     bgRow.className = 'pill-row';
     const backdrops: ShelfBackdrop[] = ['wood', 'acrylic', 'crt_desk'];

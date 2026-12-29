@@ -445,7 +445,7 @@ class GachaNambaApp {
     }
     if (id === 'soon') {
       this.audio.playUiTick();
-      this.showToast(`${s.comingSoonTitle} — ${s.comingSoonDesc}`);
+      this.showToast(s.comingSoonTitle);
       return;
     }
     if (id === 'bin') {
@@ -773,14 +773,12 @@ class GachaNambaApp {
           <h1 class="attract-title">${s.appTitle}</h1>
         </div>
         <div class="flyer-body">
-          <p class="attract-sub">${s.appSubtitle}</p>
           <div class="attract-capsules">
             ${sample1 ? `<img class="pixel-img" src="${getItemDataUrl(sample1.visual, false)}" alt="" />` : ''}
             ${sample2 ? `<img class="pixel-img" src="${getItemDataUrl(sample2.visual, false)}" alt="" />` : ''}
             ${sample3 ? `<img class="pixel-img" src="${getItemDataUrl(sample3.visual, false)}" alt="" />` : ''}
           </div>
           <button type="button" class="px-btn px-btn-gold attract-start">${s.pressStart}</button>
-          <div class="attract-hint">${s.pressStartHint}</div>
         </div>
       </div>
     `;
@@ -906,13 +904,14 @@ class GachaNambaApp {
           const total = getMachineDrumTotal(hoverSt.machine);
           shopHint.textContent = `${hoverSt.machine.code} ${pickLocaleText(hoverSt.machine.title, this.state.locale)} · ¥${hoverSt.machine.priceYen} · ${s.stockLeft(left, total)}`;
         } else if (hoverSt?.kind === 'changer') {
-          shopHint.textContent = `${s.changerTitle}：${s.changerHint}`;
+          shopHint.textContent = `${s.changerTitle} · ${s.canvasChangerSub}`;
         } else if (hoverSt?.kind === 'bin') {
           shopHint.textContent = s.emptyBinLabel;
         } else if (hoverSt?.kind === 'soon') {
-          shopHint.textContent = `${s.comingSoonTitle} — ${s.comingSoonDesc}`;
+          shopHint.textContent = s.stationSoon;
         } else {
-          shopHint.textContent = s.shopHoverHint;
+          shopHint.className = 'dock-shop-status is-empty';
+          shopHint.textContent = '\u00A0';
         }
         this.dockBar.appendChild(shopHint);
       }

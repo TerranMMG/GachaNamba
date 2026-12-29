@@ -14,8 +14,8 @@ export type ArtKey =
   | 'posterDecor4';
 
 const ART_URLS: Record<ArtKey, string> = {
-  shopBgDesktop: './assets/art/shop-bg-desktop.png?v=2',
-  shopBgMobile: './assets/art/shop-bg-mobile.png?v=2',
+  shopBgDesktop: './assets/art/shop-bg-desktop.png?v=3',
+  shopBgMobile: './assets/art/shop-bg-mobile.png?v=3',
   chassis: './assets/art/capsule-station-chassis.png?v=4',
   chassisUpper: './assets/art/capsule-station-upper.png?v=4',
   chassisLower: './assets/art/capsule-station-lower.png?v=4',

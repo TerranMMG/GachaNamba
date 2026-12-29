@@ -178,7 +178,7 @@ body,
 }
 
 .hud-booklet-btn {
-  min-width: 72px;
+  min-width: 88px;
   text-align: center;
 }
 
@@ -319,7 +319,7 @@ body,
     font-size: 7.5px;
   }
   .hud-booklet-btn {
-    min-width: 56px;
+    min-width: 72px;
     padding: 4px 5px;
   }
   .hud-lang-btn {
@@ -457,7 +457,7 @@ body,
 }
 
 .dock-allowance-btn {
-  min-width: 140px;
+  min-width: 146px;
   text-align: center;
 }
 
@@ -503,10 +503,16 @@ body,
 
 .dock-shop-status {
   width: 100%;
+  min-height: 17px;
+  line-height: 17px;
   text-align: center;
   font-size: 12px;
   font-weight: 700;
   color: #d8d3c5;
+}
+
+.dock-shop-status.is-empty {
+  visibility: hidden;
 }
 
 .step-trail {
@@ -584,7 +590,7 @@ body,
 .attract-card {
   text-align: center;
   padding: 0;
-  max-width: 440px;
+  max-width: 380px;
   width: 100%;
   background: #f3ebd8;
   color: #2a2d35;
