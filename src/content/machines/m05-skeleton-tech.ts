@@ -27,6 +27,7 @@ export const m05SkeletonTech: MachineDefinition = {
     zhTW: '難波電脳玩具 ' + "'96",
     ja: '難波電脳ホビー ' + "'96",
   },
+  posterUrl: './assets/art/poster-m05.png',
   items: [
     {
       id: 'm05_pet',

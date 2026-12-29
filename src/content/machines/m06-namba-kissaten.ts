@@ -27,6 +27,7 @@ export const m06NambaKissaten: MachineDefinition = {
     zhTW: '大阪浪速食品模型 ' + "'99",
     ja: '浪速サンプル工房 ' + "'99",
   },
+  posterUrl: './assets/art/poster-m06.png',
   items: [
     {
       id: 'm06_soda',

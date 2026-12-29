@@ -68,6 +68,8 @@ export interface MachineDefinition {
   title: LocaleText;
   subtitle: LocaleText;
   makerStamp: LocaleText;
+  /** Optional relative PNG path for the machine's glossy mounted ad poster (台紙) */
+  posterUrl?: string;
   items: CapsuleItemDefinition[];
 }
 

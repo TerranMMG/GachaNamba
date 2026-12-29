@@ -1,4 +1,5 @@
 import './styles/app.css';
+import { preloadArtAssets } from './content/artAssets.ts';
 import { ERAS, WEATHERS } from './content/eras.ts';
 import { MACHINES, getMachineById } from './content/machines/index.ts';
 import { getItemById, getMachineDrumTotal, pickLocaleText } from './content/machines/schema.ts';
@@ -77,14 +78,15 @@ class GachaNambaApp {
   private crankDragging = false;
   private shakeImpulse = 0;
   private toastTimer: number | null = null;
-  private logicalW = 480;
-  private logicalH = 270;
+  private logicalW = 640;
+  private logicalH = 360;
   private isMobile = false;
   private lastFrameMs = 0;
   private timeSec = 0;
 
   constructor(root: HTMLElement) {
     this.root = root;
+    preloadArtAssets();
     this.state = loadState(detectDefaultLocale());
     this.audio.setPreferences(
       this.state.sfxEnabled,
@@ -199,8 +201,8 @@ class GachaNambaApp {
 
     const wasMobile = this.isMobile;
     this.isMobile = window.innerWidth <= 720 || availH > availW * 1.1;
-    this.logicalW = this.isMobile ? 270 : 480;
-    this.logicalH = this.isMobile ? 480 : 270;
+    this.logicalW = this.isMobile ? 360 : 640;
+    this.logicalH = this.isMobile ? 640 : 360;
 
     if (this.canvas.width !== this.logicalW || this.canvas.height !== this.logicalH) {
       this.canvas.width = this.logicalW;
