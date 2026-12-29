@@ -113,6 +113,13 @@ export interface UiStrings {
   canvasStockWord: string;
   canvasFlagPopular: string;
   canvasFlagNew: string;
+  canvasCoinSlotArrow: string;
+  canvasBannerSub: string;
+  canvasBannerDeal: string;
+  canvasApplianceSign: string;
+  canvasCaution: string;
+  canvasTurnGuide: string;
+  canvasCoinUnit: string;
 }
 
 const ZH_TW: UiStrings = {
@@ -245,6 +252,13 @@ const ZH_TW: UiStrings = {
   canvasStockWord: '剩餘',
   canvasFlagPopular: '人氣！',
   canvasFlagNew: '新入荷！',
+  canvasCoinSlotArrow: '投幣口→',
+  canvasBannerSub: '難波扭蛋叢林',
+  canvasBannerDeal: '高價收購・免稅・樓上玩具館',
+  canvasApplianceSign: '家電',
+  canvasCaution: '注意',
+  canvasTurnGuide: '投幣後右轉',
+  canvasCoinUnit: '枚',
 };
 
 const JA: UiStrings = {
@@ -377,6 +391,13 @@ const JA: UiStrings = {
   canvasStockWord: '残',
   canvasFlagPopular: '人気！',
   canvasFlagNew: '新入荷！',
+  canvasCoinSlotArrow: 'コイン投入口→',
+  canvasBannerSub: '難波ガチャジャングル',
+  canvasBannerDeal: '高額買取・免税・上階ホビー館',
+  canvasApplianceSign: '家電',
+  canvasCaution: '注意',
+  canvasTurnGuide: '右へ回す',
+  canvasCoinUnit: 'まい',
 };
 
 export function detectDefaultLocale(): LocaleCode {

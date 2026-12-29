@@ -47,6 +47,38 @@ interface ConfettiParticle {
   life: number;
 }
 
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill: string,
+  stroke?: string,
+  lineWidth = 1.5,
+): void {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  }
+}
+
 function fillQuad(
   ctx: CanvasRenderingContext2D,
   x1: number,
@@ -61,42 +93,19 @@ function fillQuad(
 ): void {
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(Math.round(x1), Math.round(y1));
-  ctx.lineTo(Math.round(x2), Math.round(y2));
-  ctx.lineTo(Math.round(x3), Math.round(y3));
-  ctx.lineTo(Math.round(x4), Math.round(y4));
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.lineTo(x3, y3);
+  ctx.lineTo(x4, y4);
   ctx.closePath();
   ctx.fill();
-}
-
-function strokeQuad(
-  ctx: CanvasRenderingContext2D,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  x3: number,
-  y3: number,
-  x4: number,
-  y4: number,
-  color: string,
-): void {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(Math.round(x1) + 0.5, Math.round(y1) + 0.5);
-  ctx.lineTo(Math.round(x2) + 0.5, Math.round(y2) + 0.5);
-  ctx.lineTo(Math.round(x3) + 0.5, Math.round(y3) + 0.5);
-  ctx.lineTo(Math.round(x4) + 0.5, Math.round(y4) + 0.5);
-  ctx.closePath();
-  ctx.stroke();
 }
 
 export class MachineViewRenderer {
   hitAreas: MachineHitAreas = {
     coinSlot: { x: 0, y: 0, w: 0, h: 0 },
     returnBtn: { x: 0, y: 0, w: 0, h: 0 },
-    crankCenter: { x: 0, y: 0, r: 24 },
+    crankCenter: { x: 0, y: 0, r: 28 },
     flap: { x: 0, y: 0, w: 0, h: 0 },
     cabinet: { x: 0, y: 0, w: 0, h: 0 },
     openingCapsule: { x: 0, y: 0, r: 30 },
@@ -109,7 +118,6 @@ export class MachineViewRenderer {
   flashColor = '#ffffff';
   confetti: ConfettiParticle[] = [];
 
-  /** Restrained tactile micro-shake (capped so UI never shakes violently) */
   triggerShake(mag: number, duration = 0.1): void {
     this.shakeMag = Math.min(2.0, Math.max(this.shakeMag, mag));
     this.shakeTime = Math.min(0.24, Math.max(this.shakeTime, duration));
@@ -196,7 +204,6 @@ export class MachineViewRenderer {
   ): void {
     const weather = WEATHERS[state.weather];
     const s = getStrings(state.locale);
-    const t = machine.theme;
     const isSoldOut = sim.capsules.length === 0 && sim.pendingRefillIds.length === 0;
 
     const shakeX = this.shakeTime > 0 ? Math.round((Math.random() - 0.5) * this.shakeMag * 2) : 0;
@@ -205,290 +212,118 @@ export class MachineViewRenderer {
     ctx.save();
     ctx.translate(shakeX, shakeY);
 
-    // ── 1. Soft Indoor Shop Aisle Backdrop ────────────────────────────
-    const bgTop = state.era === '1985' ? '#4a3a2d' : state.era === '1992' ? '#2c274d' : '#2c3d54';
-    const bgBot = state.era === '1985' ? '#2e221b' : weather.skyTop;
+    // ── 1. Backdrop + Flush Neighbor Bandai Capsule Station Edges ─────
+    const bgTop = state.era === '1985' ? '#3d3027' : state.era === '1992' ? '#242140' : '#253347';
+    const bgBot = state.era === '1985' ? '#241b16' : weather.skyTop;
     drawDitherRect(ctx, -4, -4, width + 8, height + 8, bgTop, bgBot, 2);
 
-    // Dimmed neighbor rack edges for aisle depth
-    fillPx(ctx, 0, 14, 12, height - 14, 'rgba(218, 224, 240, 0.14)');
-    fillPx(ctx, 12, 14, 1, height - 14, 'rgba(255, 255, 255, 0.12)');
-    if (mobile) {
-      fillPx(ctx, width - 12, 14, 12, height - 14, 'rgba(218, 224, 240, 0.12)');
-    }
-
-    // ── 2. 3/4 Pseudo-3D Modern Bandai Gashapon Station Cabinet ───────
-    const depthX = 14;
-    const depthY = mobile ? 9 : 8;
     const cab = mobile
-      ? { x: 16, y: 20, w: 224, h: 448 }
-      : { x: 24, y: 16, w: 186, h: 244 };
+      ? { x: 14, y: 12, w: 242, h: 456 }
+      : { x: 24, y: 6, w: 192, h: 256 };
     this.hitAreas.cabinet = cab;
 
-    const shellFront = state.era === '1985' ? '#f5efe4' : '#f4f6fb';
-    const shellTop = state.era === '1985' ? '#fffaf0' : '#ffffff';
-    const shellSide = state.era === '1985' ? '#c9bcab' : '#bdc6d9';
-    const shellSideDark = state.era === '1985' ? '#a69682' : '#96a2ba';
-    const shellShade = state.era === '1985' ? '#cfc2b0' : '#c0cadb';
-    const outline = '#202236';
+    const hood = mobile
+      ? { x: 16, y: 14, w: 238, h: 206 }
+      : { x: 26, y: 8, w: 188, h: 112 };
 
-    // Cast drop shadow on shop wall/floor behind extruded cabinet
-    fillQuad(
-      ctx,
-      cab.x + depthX + 4,
-      cab.y - depthY + 6,
-      cab.x + cab.w + depthX + 8,
-      cab.y - depthY + 6,
-      cab.x + cab.w + depthX + 8,
-      cab.y + cab.h - depthY + 8,
-      cab.x + 8,
-      cab.y + cab.h + 8,
-      'rgba(8, 5, 20, 0.45)',
-    );
+    const plate = mobile
+      ? { x: 16, y: 221, w: 238, h: 247 }
+      : { x: 26, y: 121, w: 188, h: 141 };
 
-    // 3D Top Molded Lid (angled back-right)
-    fillQuad(
-      ctx,
-      cab.x,
-      cab.y,
-      cab.x + cab.w,
-      cab.y,
-      cab.x + cab.w + depthX,
-      cab.y - depthY,
-      cab.x + depthX,
-      cab.y - depthY,
-      shellTop,
-    );
-    strokeQuad(
-      ctx,
-      cab.x,
-      cab.y,
-      cab.x + cab.w,
-      cab.y,
-      cab.x + cab.w + depthX,
-      cab.y - depthY,
-      cab.x + depthX,
-      cab.y - depthY,
-      outline,
-    );
-    // Molded lid seam & brass key-lock cylinder on top cap
-    fillPx(ctx, cab.x + 8, cab.y - Math.round(depthY / 2), cab.w - 10, 1, shellShade);
-    drawPixelCircle(
-      ctx,
-      cab.x + Math.round(cab.w / 2 + depthX * 0.45),
-      cab.y - Math.round(depthY * 0.5),
-      mobile ? 4 : 3,
-      '#6d768d',
-    );
-    drawPixelCircle(
-      ctx,
-      cab.x + Math.round(cab.w / 2 + depthX * 0.45),
-      cab.y - Math.round(depthY * 0.5),
-      1,
-      '#1e2030',
-    );
+    // Draw flush dimmed neighboring units directly touching left/right edges (Photo 1 wall feel!)
+    this.drawNeighborSlice(ctx, 0, cab.y, cab.x, cab.h, hood.h, '#ff9ebb', '#ffd966');
+    this.drawNeighborSlice(ctx, cab.x + cab.w, cab.y, 16, cab.h, hood.h, '#7cf0c7', '#6da8ff');
 
-    // 3D Right Side Molded Body Panel
-    fillQuad(
-      ctx,
-      cab.x + cab.w,
-      cab.y,
-      cab.x + cab.w + depthX,
-      cab.y - depthY,
-      cab.x + cab.w + depthX,
-      cab.y + cab.h - depthY,
-      cab.x + cab.w,
-      cab.y + cab.h,
-      shellSide,
-    );
-    strokeQuad(
-      ctx,
-      cab.x + cab.w,
-      cab.y,
-      cab.x + cab.w + depthX,
-      cab.y - depthY,
-      cab.x + cab.w + depthX,
-      cab.y + cab.h - depthY,
-      cab.x + cab.w,
-      cab.y + cab.h,
-      outline,
-    );
-    // Side interlock ribs & recessed accent band
-    fillQuad(
-      ctx,
-      cab.x + cab.w + 3,
-      cab.y + Math.round(cab.h * 0.56),
-      cab.x + cab.w + depthX - 3,
-      cab.y + Math.round(cab.h * 0.56) - depthY + 1,
-      cab.x + cab.w + depthX - 3,
-      cab.y + cab.h - depthY - 12,
-      cab.x + cab.w + 3,
-      cab.y + cab.h - 12,
-      shellSideDark,
-    );
+    // Outer tight dark housing frame (clean flush modular contour)
+    const bodyBase = state.era === '1985' ? '#efe8dc' : '#f4f5f7';
+    const bodyShade = state.era === '1985' ? '#c9bfb0' : '#cfd5e0';
+    drawRoundedRect(ctx, cab.x, cab.y, cab.w, cab.h, 6, bodyBase, '#1e2236', 2);
 
-    // Front Molded Cabinet Body
-    drawBevelBox(ctx, cab.x, cab.y, cab.w, cab.h, shellFront, '#ffffff', shellShade, outline);
-    fillPx(ctx, cab.x + 3, cab.y + 4, 1, cab.h - 8, shellShade);
-    fillPx(ctx, cab.x + cab.w - 4, cab.y + 4, 1, cab.h - 8, '#ffffff');
-    drawPixelCircle(ctx, cab.x + cab.w - 10, cab.y + 3, 2, '#5c667d');
+    // ── 2. Upper Curved-Front Crystal-Clear Acrylic Hood ──────────────
+    // Bulging acrylic outer shell
+    drawRoundedRect(ctx, hood.x, hood.y, hood.w, hood.h, mobile ? 14 : 10, '#cfd8e6', '#252a3d', 1.5);
+    // Deep transparent chamber inside the hood
+    const innerPad = 3;
+    const ix = hood.x + innerPad;
+    const iy = hood.y + innerPad;
+    const iw = hood.w - innerPad * 2;
+    const ih = hood.h - innerPad * 2;
+    drawRoundedRect(ctx, ix, iy, iw, ih, mobile ? 11 : 8, '#262f47', '#ffffff', 1);
 
-    // ── 3. Crystal-Clear 3D Polycarbonate Capsule Box ─────────────────
-    const winX = mobile ? 24 : 32;
-    const winY = mobile ? 28 : 22;
-    const winW = mobile ? 208 : 170;
-    const winH = mobile ? 206 : 112;
-    const boxDepthX = 10;
-    const boxDepthY = 6;
-
-    // 3D transparent RIGHT side polycarbonate wall showing depth & inner capsules!
-    fillQuad(
-      ctx,
-      cab.x + cab.w,
-      winY,
-      cab.x + cab.w + boxDepthX,
-      winY - boxDepthY,
-      cab.x + cab.w + boxDepthX,
-      winY + winH - boxDepthY,
-      cab.x + cab.w,
-      winY + winH,
-      '#283452',
-    );
-    const itemMap = new Map(machine.items.map((it) => [it.id, it]));
-    const sideCount = Math.min(mobile ? 8 : 5, sim.capsules.length);
-    for (let i = 0; i < sideCount; i += 1) {
-      const cap = sim.capsules[i];
-      const item = itemMap.get(cap.itemId);
-      if (!item) continue;
-      const sx = cab.x + cab.w + 4 + (i % 2) * 3;
-      const sy = winY + winH - 12 - i * (mobile ? 16 : 13);
-      ctx.globalAlpha = 0.65;
-      drawPixelCircle(ctx, sx, sy, mobile ? 5 : 4, item.shell.bottomColor);
-      drawPixelCircle(ctx, sx, sy - 1, mobile ? 4 : 3, item.shell.topColor);
-      ctx.globalAlpha = 1;
-    }
-    fillQuad(
-      ctx,
-      cab.x + cab.w + 2,
-      winY + 6,
-      cab.x + cab.w + 5,
-      winY + 3,
-      cab.x + cab.w + 5,
-      winY + winH - 16,
-      cab.x + cab.w + 2,
-      winY + winH - 13,
-      'rgba(220, 240, 255, 0.25)',
-    );
-    strokeQuad(
-      ctx,
-      cab.x + cab.w,
-      winY,
-      cab.x + cab.w + boxDepthX,
-      winY - boxDepthY,
-      cab.x + cab.w + boxDepthX,
-      winY + winH - boxDepthY,
-      cab.x + cab.w,
-      winY + winH,
-      '#8ea0bf',
-    );
-
-    // Front transparent box bevel + interior recessed back box
-    drawBevelBox(ctx, winX, winY, winW, winH, '#252c47', '#ffffff', '#6d7a96', '#252a40');
-    drawDitherRect(ctx, winX + 3, winY + 3, winW - 6, winH - 6, '#394366', '#1a2038', 2);
-
-    const backPad = mobile ? 10 : 8;
-    ctx.strokeStyle = 'rgba(205, 224, 255, 0.22)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(
-      winX + backPad + 0.5,
-      winY + backPad + 0.5,
-      winW - backPad * 2,
-      winH - backPad * 2 - 6,
-    );
-    ctx.beginPath();
-    ctx.moveTo(winX + 3, winY + winH - 3);
-    ctx.lineTo(winX + backPad, winY + winH - backPad - 5);
-    ctx.moveTo(winX + winW - 3, winY + winH - 3);
-    ctx.lineTo(winX + winW - backPad, winY + winH - backPad - 5);
-    ctx.stroke();
-
-    // Subtle dimmed back-pile capsules peeking behind the lower window & poster edges
     ctx.save();
     ctx.beginPath();
-    ctx.rect(winX + 3, winY + 3, winW - 6, winH - 6);
+    ctx.rect(ix + 1, iy + 1, iw - 2, ih - 2);
     ctx.clip();
-    const bgCols = machine.items.map((it) => it.shell);
+
+    drawDitherRect(ctx, ix, iy, iw, ih, '#435175', '#1d2438', 2);
+
+    // Subtle interior curved side-wall depth ribs (left & right clear polycarbonate thickness)
+    fillPx(ctx, ix, iy, mobile ? 8 : 6, ih, 'rgba(220, 238, 255, 0.14)');
+    fillPx(ctx, ix + iw - (mobile ? 8 : 6), iy, mobile ? 8 : 6, ih, 'rgba(180, 204, 240, 0.16)');
+
+    // Dimmed background capsule volume peeking around left, right & beneath the ad poster
+    const itemMap = new Map(machine.items.map((it) => [it.id, it]));
+    const bgCaps = machine.items.map((it) => it.shell);
     if (sim.capsules.length > 0) {
-      const bgCapRows = mobile ? 3 : 2;
-      for (let r = 0; r < bgCapRows; r += 1) {
-        const yBg = winY + winH - 18 - r * (mobile ? 18 : 13);
-        const cols = mobile ? 8 : 7;
-        for (let c = 0; c < cols; c += 1) {
-          const shell = bgCols[(r * 3 + c) % bgCols.length];
-          const xBg = winX + 16 + c * ((winW - 32) / (cols - 1));
-          ctx.globalAlpha = 0.28;
-          drawPixelCapsule(ctx, xBg, yBg, mobile ? 9 : 7, shell, (c % 3) * 0.4, timeSec);
-          ctx.globalAlpha = 1;
-        }
+      const sideRows = mobile ? 7 : 5;
+      for (let r = 0; r < sideRows; r += 1) {
+        const sy = iy + 16 + r * (mobile ? 26 : 19);
+        ctx.globalAlpha = 0.72;
+        drawPixelCapsule(ctx, ix + (mobile ? 11 : 9), sy, mobile ? 9 : 7, bgCaps[(r * 2) % bgCaps.length], 0.35, timeSec);
+        drawPixelCapsule(ctx, ix + iw - (mobile ? 11 : 9), sy, mobile ? 9 : 7, bgCaps[(r * 2 + 1) % bgCaps.length], -0.4, timeSec);
+        ctx.globalAlpha = 1;
+      }
+      // Subtle deeper back-layer capsules behind lower tray
+      const backCols = mobile ? 8 : 7;
+      for (let c = 0; c < backCols; c += 1) {
+        ctx.globalAlpha = 0.32;
+        const bx = ix + 18 + c * ((iw - 36) / (backCols - 1));
+        drawPixelCapsule(ctx, bx, iy + ih - (mobile ? 28 : 16), mobile ? 10 : 7, bgCaps[c % bgCaps.length], c * 0.5, timeSec);
+        ctx.globalAlpha = 1;
       }
     }
 
-    // Live resting 2D physical capsules in foreground lower chamber (zero idle spin!)
-    const chamTop = mobile ? winY + 90 : winY + 54;
-    const chamH = winY + winH - chamTop - 4;
-    const capsulePxR = mobile ? 11 : 8;
+    // Foreground LIVE resting 2D physical capsules (completely motionless when idle!)
+    const chamTop = mobile ? iy + 104 : iy + 68;
+    const chamH = iy + ih - chamTop - 4;
+    const capsuleR = mobile ? 11 : 8;
     for (const c of sim.capsules) {
       const item = itemMap.get(c.itemId);
       if (!item) continue;
-      const px = winX + winW / 2 + c.x * ((winW - 14) * 0.46);
+      const px = ix + iw / 2 + c.x * ((iw - 18) * 0.46);
       const py = chamTop + chamH / 2 + c.y * (chamH * 0.46);
-      drawPixelCapsule(ctx, px, py, capsulePxR, item.shell, c.angle, timeSec);
+      drawPixelCapsule(ctx, px, py, capsuleR, item.shell, c.angle, timeSec);
     }
-    ctx.restore();
 
-    // ── 4. Mounted Glossy Product Advertisement Poster (台紙 / 商品広告) ──
+    // Mounted Full-Color Glossy Ad Poster ("台紙") centered across upper hood (leaves clear wings!)
     const poster = mobile
-      ? { x: 36, y: 34, w: 184, h: 86 }
-      : { x: 42, y: 26, w: 150, h: 52 };
+      ? { x: 36, y: 20, w: 198, h: 102 }
+      : { x: 42, y: 12, w: 156, h: 64 };
     this.drawAdPoster(ctx, labels, poster.x, poster.y, poster.w, poster.h, machine, state, mobile);
 
-    // Continuous diagonal glossy glass reflection sweeping across box & poster
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(winX + 2, winY + 2, winW - 4, winH - 4);
-    ctx.clip();
+    // Glossy bulging curved acrylic highlight bands sweeping across entire hood & poster
     fillQuad(
       ctx,
-      winX + 12,
-      winY,
-      winX + 26,
-      winY,
-      winX + 4,
-      winY + winH,
-      winX - 8,
-      winY + winH,
-      'rgba(255, 255, 255, 0.13)',
+      ix + 8,
+      iy,
+      ix + 28,
+      iy,
+      ix + 8,
+      iy + ih,
+      ix - 6,
+      iy + ih,
+      'rgba(255, 255, 255, 0.16)',
     );
-    fillQuad(
-      ctx,
-      winX + 32,
-      winY,
-      winX + 37,
-      winY,
-      winX + 18,
-      winY + winH,
-      winX + 13,
-      winY + winH,
-      'rgba(255, 255, 255, 0.11)',
-    );
+    fillPx(ctx, ix + 4, iy + 2, iw - 8, mobile ? 5 : 3, 'rgba(255, 255, 255, 0.24)');
+    fillPx(ctx, ix + 4, iy + ih - (mobile ? 8 : 5), iw - 8, mobile ? 4 : 3, 'rgba(200, 224, 255, 0.18)');
     ctx.restore();
 
-    // Sold-out overlay banner inside window
+    // Sold-out overlay banner inside lower clear window
     if (isSoldOut) {
-      const sy = winY + Math.round(winH * 0.72);
-      drawBevelBox(ctx, winX + 20, sy - 11, winW - 40, 22, '#c92646', '#ff8099', '#5e0f20');
-      labels.drawText(s.canvasSoldOut, winX + winW / 2, sy, {
-        size: mobile ? 11 : 10,
+      const sy = iy + Math.round(ih * 0.78);
+      drawBevelBox(ctx, ix + 24, sy - 11, iw - 48, 22, '#d12640', '#ff8099', '#610c1b');
+      labels.drawText(s.canvasSoldOut, ix + iw / 2, sy, {
+        size: mobile ? 11 : 9.5,
         color: '#ffffff',
         align: 'center',
         baseline: 'middle',
@@ -497,294 +332,346 @@ export class MachineViewRenderer {
       });
     }
 
-    // ── 5. Stepped 3D Horizontal Shoulder Ledge ───────────────────────
-    const ledgeY = winY + winH;
-    const ledgeH = mobile ? 7 : 5;
-    fillPx(ctx, cab.x + 2, ledgeY, cab.w - 4, ledgeH, '#e9edf5');
-    fillPx(ctx, cab.x + 2, ledgeY, cab.w - 4, 2, '#ffffff');
-    fillPx(ctx, cab.x + 2, ledgeY + ledgeH - 1, cab.w - 4, 2, 'rgba(30, 36, 58, 0.25)');
-
-    // ── 6. Middle Control Panel (Coin Unit + Sculpted 3D Wing Handle) ──
-    const plateY = ledgeY + ledgeH;
-    const plateH = cab.y + cab.h - plateY - 6;
-    drawBevelBox(ctx, cab.x + 8, plateY, cab.w - 16, plateH, '#e4eaf3', '#f7f9fc', '#9ca8bf', '#363c54');
+    // ── 3. Lower Iconic White Molded Bandai Faceplate (Photo 1 Exact Layout!) ──
+    drawRoundedRect(ctx, plate.x, plate.y, plate.w, plate.h, 6, bodyBase, '#252a3d', 1.2);
+    // Subtle top molding seam shadow beneath clear hood
+    fillPx(ctx, plate.x + 2, plate.y + 1, plate.w - 4, 3, 'rgba(35, 42, 66, 0.12)');
+    // Slight right/bottom resin shading
+    fillPx(ctx, plate.x + plate.w - 4, plate.y + 4, 3, plate.h - 8, bodyShade);
+    fillPx(ctx, plate.x + 4, plate.y + plate.h - 4, plate.w - 8, 3, bodyShade);
 
     const blink = Math.floor(timeSec * 3.5) % 2 === 0;
     const unlocked = phase === 'cranking';
+    const totalCoinsNeeded = Math.round(machine.priceYen / 100);
+    const paidCoins = Math.round(coinsInsertedYen / 100);
 
-    // Brushed Metal Coin Selector Plate
-    const coin = mobile
-      ? { x: 28, y: 250, w: 72, h: 74 }
-      : { x: 34, y: 144, w: 60, h: 46 };
-    this.hitAreas.coinSlot = { x: coin.x - 4, y: coin.y - 4, w: coin.w + 8, h: coin.h + 8 };
-
-    drawBevelBox(ctx, coin.x, coin.y, coin.w, coin.h, '#cdd5e3', '#f5f8fc', '#707d96', '#282f45');
-    const ledCol = isSoldOut
-      ? '#ff4f6e'
-      : unlocked
-        ? '#49e67c'
-        : phase === 'coin_rejected'
-          ? '#ff4f6e'
-          : blink
-            ? '#ffe45e'
-            : '#a3892c';
-    drawPixelCircle(ctx, coin.x + 8, coin.y + 8, 3, '#1f2336');
-    drawPixelCircle(ctx, coin.x + 8, coin.y + 8, 2, ledCol);
-    labels.drawText(s.canvasCoinOnly, coin.x + coin.w - 4, coin.y + 8, {
-      size: mobile ? 7.5 : 6.8,
-      color: '#1b2136',
-      align: 'right',
+    // 3A. TOP-LEFT: Iconic Blue "100円" Pill + Red Mini Pill + Coin-Count Indicator
+    const pillBox = mobile
+      ? { x: 24, y: 229, w: 58, h: 34 }
+      : { x: 32, y: 126, w: 46, h: 24 };
+    drawRoundedRect(ctx, pillBox.x, pillBox.y, mobile ? 32 : 26, mobile ? 15 : 11, 5, '#1e56cc', '#0f2f78', 1);
+    labels.drawText('100円', pillBox.x + (mobile ? 16 : 13), pillBox.y + (mobile ? 7.5 : 5.5), {
+      size: mobile ? 6.8 : 5.4,
+      color: '#ffffff',
+      align: 'center',
       baseline: 'middle',
       bold: true,
-      maxWidth: coin.w - 18,
+    });
+    // Classic red accent pill beside 100円 badge
+    drawRoundedRect(
+      ctx,
+      pillBox.x + (mobile ? 34 : 28),
+      pillBox.y,
+      mobile ? 22 : 16,
+      mobile ? 15 : 11,
+      5,
+      '#d93242',
+      '#7a1520',
+      1,
+    );
+    drawPixelCircle(
+      ctx,
+      pillBox.x + (mobile ? 45 : 36),
+      pillBox.y + (mobile ? 7.5 : 5.5),
+      mobile ? 3 : 2,
+      '#ffd6dc',
+    );
+    // White coin counter box below ("2枚" / "3まい" + glowing green paid pips)
+    const countY = pillBox.y + (mobile ? 17 : 12);
+    const countH = mobile ? 16 : 12;
+    drawRoundedRect(ctx, pillBox.x, countY, pillBox.w, countH, 3, '#e2e6ed', '#5b667d', 1);
+    labels.drawText(`${totalCoinsNeeded}${s.canvasCoinUnit}`, pillBox.x + 4, countY + countH / 2, {
+      size: mobile ? 7.2 : 5.6,
+      color: '#1e2438',
+      baseline: 'middle',
+      bold: true,
+    });
+    for (let i = 0; i < totalCoinsNeeded; i += 1) {
+      const lit = i < paidCoins || unlocked;
+      const pxPip = pillBox.x + pillBox.w - 6 - (totalCoinsNeeded - 1 - i) * (mobile ? 9 : 7);
+      drawPixelCircle(ctx, pxPip, countY + countH / 2, mobile ? 3 : 2, '#1e2438');
+      drawPixelCircle(ctx, pxPip, countY + countH / 2, mobile ? 2 : 1.5, lit ? '#49e67c' : '#808aa1');
+    }
+
+    // 3B. TOP-CENTER: Signature Royal-Blue Arrow Pill ("投幣口→" / "コイン投入口→")
+    const arrowPill = mobile
+      ? { x: 88, y: 236, w: 84, h: 20 }
+      : { x: 81, y: 129, w: 69, h: 16 };
+    drawRoundedRect(
+      ctx,
+      arrowPill.x,
+      arrowPill.y,
+      arrowPill.w,
+      arrowPill.h,
+      mobile ? 10 : 8,
+      '#1e56cc',
+      '#113580',
+      1,
+    );
+    labels.drawText(s.canvasCoinSlotArrow, arrowPill.x + arrowPill.w / 2, arrowPill.y + arrowPill.h / 2, {
+      size: mobile ? 7.6 : 6.0,
+      color: '#ffe45e',
+      align: 'center',
+      baseline: 'middle',
+      bold: true,
+      maxWidth: arrowPill.w - 8,
     });
 
-    // Vertical dark coin slot OR automatic Bandai red うりきれ shutter!
+    // 3C. TOP-RIGHT: Circular Dark Metallic Coin Slot (with Red Sold-Out Shutter!)
+    const coinCx = mobile ? 194 : 168;
+    const coinCy = mobile ? 247 : 138;
+    const coinR = mobile ? 16 : 11;
+    this.hitAreas.coinSlot = {
+      x: coinCx - coinR - 4,
+      y: coinCy - coinR - 4,
+      w: (coinR + 4) * 2,
+      h: (coinR + 4) * 2,
+    };
+
+    drawPixelCircle(ctx, coinCx, coinCy, coinR + 2, '#2d3347');
+    drawPixelCircle(ctx, coinCx, coinCy, coinR, isSoldOut ? '#d12640' : '#414961');
     if (isSoldOut) {
-      drawBevelBox(
-        ctx,
-        coin.x + 5,
-        coin.y + (mobile ? 18 : 15),
-        coin.w - 10,
-        mobile ? 34 : 18,
-        '#d92942',
-        '#ff8597',
-        '#751221',
-        '#360810',
-      );
-      labels.drawText(s.canvasSoldOut, coin.x + coin.w / 2, coin.y + (mobile ? 35 : 24), {
-        size: mobile ? 8.5 : 7,
+      drawPixelCircle(ctx, coinCx, coinCy, coinR - 2, '#b81d37');
+      labels.drawText(s.canvasSoldOut, coinCx, coinCy, {
+        size: mobile ? 6.6 : 5.4,
         color: '#ffffff',
         align: 'center',
         baseline: 'middle',
         bold: true,
-        maxWidth: coin.w - 14,
+        maxWidth: coinR * 2 - 4,
       });
     } else {
-      const slotW = 8;
-      const slotH = mobile ? 30 : 17;
-      fillPx(ctx, coin.x + Math.round(coin.w / 2) - 4, coin.y + (mobile ? 19 : 15), slotW, slotH, '#161826');
-      fillPx(ctx, coin.x + Math.round(coin.w / 2) - 1, coin.y + (mobile ? 22 : 17), 2, slotH - 4, '#92a0bd');
-    }
-
-    // Coin progress pips (○○ → ●● for ¥200, ○○○ → ●●● for ¥300)
-    const totalCoinsNeeded = Math.round(machine.priceYen / 100);
-    const paidCoins = Math.round(coinsInsertedYen / 100);
-    const pipStep = mobile ? 12 : 10;
-    const pipStartX = coin.x + Math.round(coin.w / 2) - ((totalCoinsNeeded - 1) * pipStep) / 2;
-    const pipY = coin.y + coin.h - (mobile ? 10 : 7);
-    for (let i = 0; i < totalCoinsNeeded; i += 1) {
-      const lit = i < paidCoins || unlocked;
-      drawPixelCircle(ctx, pipStartX + i * pipStep, pipY, mobile ? 4 : 3, '#1f2438');
-      drawPixelCircle(ctx, pipStartX + i * pipStep, pipY, mobile ? 3 : 2, lit ? '#5cff8a' : '#4f5773');
+      // Slanted metallic coin mouth inside circular dish
+      drawPixelCircle(ctx, coinCx, coinCy, coinR - 3, '#1e2230');
+      ctx.save();
+      ctx.translate(coinCx, coinCy);
+      ctx.rotate(-0.18);
+      fillPx(ctx, -2, -coinR + 5, 4, (coinR - 5) * 2, '#0b0c12');
+      fillPx(ctx, -1, -coinR + 6, 1, (coinR - 6) * 2, '#99a8c4');
+      ctx.restore();
+      // Small LED indicator beside upper-left rim
+      const ledCol = unlocked ? '#49e67c' : phase === 'coin_rejected' ? '#ff4f6e' : blink ? '#ffe45e' : '#8a7322';
+      drawPixelCircle(ctx, coinCx - coinR + 1, coinCy - coinR + 2, 2.5, '#1d2236');
+      drawPixelCircle(ctx, coinCx - coinR + 1, coinCy - coinR + 2, 1.5, ledCol);
     }
 
     if (this.coinDropAnim > 0) {
-      const dropY = coin.y + 12 + (1 - this.coinDropAnim / 0.38) * 14;
-      drawPixelCoin(ctx, coin.x + Math.round(coin.w / 2), dropY, 5);
+      const dropY = coinCy - 8 + (1 - this.coinDropAnim / 0.38) * 14;
+      drawPixelCoin(ctx, coinCx, dropY, 5);
     }
 
-    // Physical "返却" button below coin selector plate
+    // 3D. FAR-RIGHT: Iconic Royal-Blue Oval "返却" Button + Service Keyhole
     const ret = mobile
-      ? { x: 28, y: 330, w: 72, h: 24 }
-      : { x: 34, y: 193, w: 60, h: 16 };
-    this.hitAreas.returnBtn = { x: ret.x - 2, y: ret.y - 2, w: ret.w + 4, h: ret.h + 4 };
-    drawBevelBox(
+      ? { x: 218, y: 248, w: 28, h: 32 }
+      : { x: 185, y: 138, w: 22, h: 22 };
+    this.hitAreas.returnBtn = { x: ret.x - 3, y: ret.y - 3, w: ret.w + 6, h: ret.h + 6 };
+    drawRoundedRect(
       ctx,
       ret.x,
       ret.y,
       ret.w,
       ret.h,
-      phase === 'coin_rejected' ? '#ff5c77' : '#d6deeb',
-      '#ffffff',
-      '#6d7894',
-      '#2d334a',
+      mobile ? 10 : 7,
+      phase === 'coin_rejected' ? '#e8384f' : '#1e56cc',
+      phase === 'coin_rejected' ? '#7a0f20' : '#0f2f78',
+      1.2,
     );
     labels.drawText(s.canvasReturnBtn, ret.x + ret.w / 2, ret.y + ret.h / 2, {
-      size: mobile ? 9 : 7.5,
-      color: phase === 'coin_rejected' ? '#ffffff' : '#1f263b',
+      size: mobile ? 7.2 : 5.6,
+      color: '#ffffff',
       align: 'center',
       baseline: 'middle',
       bold: true,
+      maxWidth: ret.w - 4,
     });
+    // Small round chrome service keyhole right under the return button
+    const khX = mobile ? 232 : 196;
+    const khY = mobile ? 290 : 168;
+    drawPixelCircle(ctx, khX, khY, mobile ? 5 : 4, '#9ba5ba');
+    drawPixelCircle(ctx, khX, khY, mobile ? 2 : 1.5, '#25293b');
 
-    // Small brass service keyhole between coin box & handle
-    drawPixelCircle(ctx, coin.x + coin.w + 7, coin.y + coin.h - 4, 4, '#b8c1d4');
-    drawPixelCircle(ctx, coin.x + coin.w + 7, coin.y + coin.h - 4, 2, '#1f2336');
+    // 3E. LEFT INSTRUCTION DECAL ("投幣後右轉" / "右へ回す")
+    const guideBox = mobile
+      ? { x: 22, y: 298, w: 60, h: 38 }
+      : { x: 32, y: 164, w: 54, h: 28 };
+    drawRoundedRect(ctx, guideBox.x, guideBox.y, guideBox.w, guideBox.h, 3, '#fffdf5', '#4b556e', 1);
+    labels.drawText(s.canvasTurnGuide, guideBox.x + guideBox.w / 2, guideBox.y + guideBox.h * 0.36, {
+      size: mobile ? 7.6 : 6.0,
+      color: '#1b2238',
+      align: 'center',
+      baseline: 'middle',
+      bold: true,
+      maxWidth: guideBox.w - 6,
+    });
+    // Tiny clockwise blue mini-icon arrow inside instruction box
+    ctx.strokeStyle = '#1e56cc';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(guideBox.x + guideBox.w / 2, guideBox.y + guideBox.h * 0.72, mobile ? 6 : 4, -Math.PI * 0.8, Math.PI * 0.5);
+    ctx.stroke();
 
-    // Deeply Sculpted 3D Bandai Bow-Tie Wing Handle
-    const crankCx = mobile ? 172 : 152;
-    const crankCy = mobile ? 302 : 175;
-    const crankR = mobile ? 42 : 26;
-    this.hitAreas.crankCenter = { x: crankCx, y: crankCy, r: crankR + 10 };
+    // 3F. DEAD CENTER: SIGNATURE ROYAL-BLUE RING + YELLOW CLOCKWISE ARROWS + WHITE TURN-KNOB!
+    const crankCx = mobile ? 138 : 122;
+    const crankCy = mobile ? 324 : 181;
+    const outerRingR = mobile ? 45 : 28;
+    const innerDishR = mobile ? 34 : 21;
+    this.hitAreas.crankCenter = { x: crankCx, y: crankCy, r: outerRingR + 7 };
 
-    // Concave recessed circular bezel dish with top-left shadow & bottom-right highlight
-    drawPixelCircle(ctx, crankCx, crankCy, crankR + 5, '#434a63');
-    drawPixelCircle(ctx, crankCx, crankCy, crankR + 3, unlocked ? '#ffe45e' : '#c0cadb');
-    drawPixelCircle(ctx, crankCx, crankCy, crankR + 1, '#9ea8bd');
-    drawPixelCircle(ctx, crankCx + 1, crankCy + 1, crankR - 1, '#f7f9fc');
-    drawPixelCircle(ctx, crankCx, crankCy, crankR - 4, '#dde3ef');
+    // Outer white bevel & thick royal-blue Bandai ring
+    drawPixelCircle(ctx, crankCx, crankCy, outerRingR + 2, '#2d354d');
+    drawPixelCircle(ctx, crankCx, crankCy, outerRingR, '#1e56cc');
 
-    // Molded clockwise tick dots around dish
-    for (let deg = 0; deg < 360; deg += 90) {
-      const a = (deg * Math.PI) / 180;
-      const mx = crankCx + Math.cos(a) * (crankR - 2);
-      const my = crankCy + Math.sin(a) * (crankR - 2);
-      fillPx(ctx, mx - 1, my - 1, 2, 2, unlocked ? '#e09f1f' : '#9aa6bd');
-    }
+    // Two golden-yellow curved clockwise arrows inlaid on the blue ring (exact Photo 1 detail!)
+    ctx.save();
+    ctx.strokeStyle = unlocked ? '#ffe866' : '#f2c735';
+    ctx.fillStyle = unlocked ? '#ffe866' : '#f2c735';
+    ctx.lineWidth = mobile ? 4 : 2.8;
+    const arcR = (outerRingR + innerDishR) / 2;
+    // Top-right clockwise arc + arrowhead
+    ctx.beginPath();
+    ctx.arc(crankCx, crankCy, arcR, -Math.PI * 0.42, Math.PI * 0.14);
+    ctx.stroke();
+    this.drawArrowHead(ctx, crankCx + Math.cos(Math.PI * 0.14) * arcR, crankCy + Math.sin(Math.PI * 0.14) * arcR, Math.PI * 0.64, mobile ? 5.5 : 4);
+    // Bottom-left clockwise arc + arrowhead
+    ctx.beginPath();
+    ctx.arc(crankCx, crankCy, arcR, Math.PI * 0.58, Math.PI * 1.14);
+    ctx.stroke();
+    this.drawArrowHead(ctx, crankCx + Math.cos(Math.PI * 1.14) * arcR, crankCy + Math.sin(Math.PI * 1.14) * arcR, Math.PI * 1.64, mobile ? 5.5 : 4);
+    ctx.restore();
 
-    // Active rotation progress ring
+    // Recessed circular cream-white dish inside the blue ring
+    drawPixelCircle(ctx, crankCx, crankCy, innerDishR + 1, '#122c66');
+    drawPixelCircle(ctx, crankCx, crankCy, innerDishR, '#e3e7ee');
+    drawPixelCircle(ctx, crankCx + 1, crankCy + 1, innerDishR - 2, '#f8fafc');
+
+    // Live unlock & crank progress arc
     if (unlocked && crank.angleDeg > 0) {
-      ctx.strokeStyle = crank.jammed ? '#ff4f6e' : '#24c772';
+      ctx.strokeStyle = crank.jammed ? '#ff4f6e' : '#49e67c';
       ctx.lineWidth = mobile ? 4 : 3;
       ctx.beginPath();
       ctx.arc(
         crankCx,
         crankCy,
-        crankR + 6,
+        outerRingR + 3,
         -Math.PI / 2,
         -Math.PI / 2 + (crank.angleDeg * Math.PI) / 180,
       );
       ctx.stroke();
     }
 
-    // Rotating cast drop shadow + contoured bow-tie wing handle
+    // Chunky White Molded Rotary Turn-Knob with Cast Shadow (Photo 1 silhouette!)
     const rad = (crank.angleDeg * Math.PI) / 180;
-    const drawWingShape = (fill: string, ox: number, oy: number): void => {
-      ctx.save();
-      ctx.translate(crankCx + ox, crankCy + oy);
-      ctx.rotate(rad);
-      const halfLen = crankR - 3;
-      const tipH = mobile ? 10 : 7;
-      const hubR = mobile ? 15 : 10;
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      ctx.moveTo(-halfLen, -tipH);
-      ctx.lineTo(-hubR, -Math.round(tipH * 0.65));
-      ctx.lineTo(hubR, -Math.round(tipH * 0.65));
-      ctx.lineTo(halfLen, -tipH);
-      ctx.lineTo(halfLen, tipH);
-      ctx.lineTo(hubR, Math.round(tipH * 0.65));
-      ctx.lineTo(-hubR, Math.round(tipH * 0.65));
-      ctx.lineTo(-halfLen, tipH);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    };
+    const knobHalfLen = innerDishR - 2;
+    const knobHalfW = mobile ? 10 : 7;
+    ctx.save();
+    ctx.translate(crankCx + 2, crankCy + 3);
+    ctx.rotate(rad);
+    drawRoundedRect(ctx, -knobHalfLen, -knobHalfW, knobHalfLen * 2, knobHalfW * 2, knobHalfW, 'rgba(30, 36, 58, 0.25)');
+    ctx.restore();
 
-    drawWingShape('rgba(28, 32, 52, 0.30)', 2, 3);
-    drawWingShape('#2b3148', 0, 0);
     ctx.save();
     ctx.translate(crankCx, crankCy);
     ctx.rotate(rad);
-    const halfLen = crankR - 4;
-    const tipH = mobile ? 9 : 6;
-    const hubR = mobile ? 14 : 9;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(-halfLen, -tipH);
-    ctx.lineTo(halfLen, -tipH);
-    ctx.lineTo(halfLen, 0);
-    ctx.lineTo(-halfLen, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#cfd7e6';
-    ctx.beginPath();
-    ctx.moveTo(-halfLen, 0);
-    ctx.lineTo(halfLen, 0);
-    ctx.lineTo(halfLen, tipH);
-    ctx.lineTo(-halfLen, tipH);
-    ctx.closePath();
-    ctx.fill();
-    // Molded finger grip ridges on both wing tips
-    fillPx(ctx, -halfLen + 5, -tipH + 2, 2, tipH * 2 - 4, '#b5bfd4');
-    fillPx(ctx, -halfLen + 9, -tipH + 2, 2, tipH * 2 - 4, '#b5bfd4');
-    fillPx(ctx, halfLen - 7, -tipH + 2, 2, tipH * 2 - 4, '#b5bfd4');
-    fillPx(ctx, halfLen - 11, -tipH + 2, 2, tipH * 2 - 4, '#b5bfd4');
-    // Rounded center boss with theme-colored metallic medallion
-    drawPixelCircle(ctx, 0, 0, hubR + 1, '#2b3148');
-    drawPixelCircle(ctx, 0, 0, hubR, '#eef2fa');
-    drawPixelCircle(ctx, 0, 0, Math.max(4, hubR - 3), t.accent);
-    fillPx(ctx, -2, -2, 2, 2, '#ffffff');
-    fillPx(ctx, halfLen - 16, -2, 3, 4, unlocked ? '#ffe45e' : '#ffffff');
+    drawRoundedRect(ctx, -knobHalfLen, -knobHalfW, knobHalfLen * 2, knobHalfW * 2, knobHalfW, '#ffffff', '#6d778f', 1.2);
+    // Lower shaded edge along knob ridge
+    fillPx(ctx, -knobHalfLen + 4, 2, knobHalfLen * 2 - 8, knobHalfW - 4, '#d3d9e6');
+    // Subtle recessed center dimple & directional notch
+    drawPixelCircle(ctx, 0, 0, mobile ? 5 : 3.5, '#cbd3e3');
+    drawPixelCircle(ctx, 0, 0, mobile ? 2.5 : 1.5, '#929eb5');
+    fillPx(ctx, knobHalfLen - 11, -2, 3, 4, unlocked ? '#1e56cc' : '#b2bccf');
     ctx.restore();
 
-    // ── 7. Deep 3D Recessed Dispense Chute ("押す" translucent flap) ───
-    const flap = mobile
-      ? { x: 36, y: 382, w: 184, h: 64 }
-      : { x: 42, y: 217, w: 148, h: 33 };
-    this.hitAreas.flap = { x: flap.x - 4, y: flap.y - 4, w: flap.w + 8, h: flap.h + 8 };
+    // 3G. Yellow Caution Sticker beside right side of blue ring (Photo 1 detail!)
+    const caut = mobile
+      ? { x: 196, y: 344, w: 38, h: 16 }
+      : { x: 162, y: 204, w: 34, h: 13 };
+    drawRoundedRect(ctx, caut.x, caut.y, caut.w, caut.h, 2, '#ffe052', '#8f6b0d', 1);
+    labels.drawText(s.canvasCaution, caut.x + caut.w / 2, caut.y + caut.h / 2, {
+      size: mobile ? 7 : 5.6,
+      color: '#2b1e08',
+      align: 'center',
+      baseline: 'middle',
+      bold: true,
+    });
 
-    drawBevelBox(ctx, flap.x - 3, flap.y - 2, flap.w + 6, flap.h + 5, '#cfd6e6', '#ffffff', '#7e8ba6', '#252a40');
-    fillPx(ctx, flap.x, flap.y, flap.w, flap.h, '#141724');
-    fillQuad(ctx, flap.x, flap.y, flap.x + 8, flap.y + 6, flap.x + 8, flap.y + flap.h - 4, flap.x, flap.y + flap.h, '#282d42');
-    fillQuad(
-      ctx,
-      flap.x + flap.w,
-      flap.y,
-      flap.x + flap.w - 8,
-      flap.y + 6,
-      flap.x + flap.w - 8,
-      flap.y + flap.h - 4,
-      flap.x + flap.w,
-      flap.y + flap.h,
-      '#282d42',
-    );
-    fillQuad(
-      ctx,
-      flap.x + 8,
-      flap.y + flap.h - 4,
-      flap.x + flap.w - 8,
-      flap.y + flap.h - 4,
-      flap.x + flap.w,
-      flap.y + flap.h,
-      flap.x,
-      flap.y + flap.h,
-      '#3a425e',
-    );
+    // 3H. BOTTOM-LEFT: Iconic Round Circular Tunnel Dispense Hole ("取出口")!
+    const chuteCx = mobile ? 78 : 72;
+    const chuteCy = mobile ? 414 : 232;
+    const chuteR = mobile ? 36 : 22;
+    this.hitAreas.flap = {
+      x: chuteCx - chuteR - 4,
+      y: chuteCy - chuteR - 4,
+      w: (chuteR + 4) * 2,
+      h: (chuteR + 4) * 2,
+    };
 
-    fillPx(ctx, flap.x + 6, flap.y + 3, flap.w - 12, flap.h - 8, 'rgba(185, 210, 240, 0.14)');
-    fillPx(ctx, flap.x + 10, flap.y + 5, flap.w - 20, 2, 'rgba(255, 255, 255, 0.18)');
-    fillPx(ctx, flap.x + 10, flap.y + flap.h - 10, flap.w - 20, 1, 'rgba(255, 255, 255, 0.14)');
+    // Contoured molded white tunnel collar
+    drawPixelCircle(ctx, chuteCx, chuteCy, chuteR + 4, '#cfd5e0');
+    drawPixelCircle(ctx, chuteCx, chuteCy, chuteR + 2, '#2d344a');
+    // Deep recessed charcoal tunnel interior
+    drawPixelCircle(ctx, chuteCx, chuteCy, chuteR, '#181c29');
+    drawPixelCircle(ctx, chuteCx, chuteCy + 3, chuteR - 4, '#252a3d');
+    drawPixelCircle(ctx, chuteCx, chuteCy + 7, chuteR - 8, '#0f121c');
 
+    // Curved smoky translucent drop-flap inside the round hole
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(chuteCx, chuteCy, chuteR - 1, 0, Math.PI * 2);
+    ctx.clip();
+    fillPx(ctx, chuteCx - chuteR, chuteCy - chuteR, chuteR * 2, Math.round(chuteR * 1.1), 'rgba(205, 224, 255, 0.16)');
+    fillPx(ctx, chuteCx - chuteR + 6, chuteCy - 4, chuteR * 2 - 12, 2, 'rgba(255, 255, 255, 0.22)');
     if (phase === 'dispensed' && activeItem) {
       const bounce = Math.abs(Math.sin(timeSec * 6)) * 2.5;
-      drawPixelCapsule(
-        ctx,
-        flap.x + flap.w / 2,
-        flap.y + flap.h / 2 + 1 - bounce,
-        mobile ? 16 : 10,
-        activeItem.shell,
-        0.18,
-        timeSec,
-      );
-      labels.drawBadge(s.canvasTake, flap.x + flap.w / 2, flap.y - 7, {
-        size: mobile ? 9.5 : 8,
+      drawPixelCapsule(ctx, chuteCx, chuteCy + 4 - bounce, mobile ? 16 : 11, activeItem.shell, 0.18, timeSec);
+    }
+    ctx.restore();
+
+    if (phase === 'dispensed' && activeItem) {
+      labels.drawBadge(s.canvasTake, chuteCx, chuteCy - chuteR - 8, {
+        size: mobile ? 9 : 7.5,
         color: '#1a1129',
         bg: '#ffe45e',
         border: '#1a1129',
-        padX: 5,
+        padX: 4.5,
         padY: 1.5,
       });
     } else {
-      labels.drawText(s.canvasPush, flap.x + flap.w / 2, flap.y + flap.h / 2, {
-        size: mobile ? 10.5 : 8.5,
-        color: '#cbd6ed',
+      labels.drawText(s.canvasPush, chuteCx, chuteCy + 2, {
+        size: mobile ? 9.5 : 7.5,
+        color: '#cfd8ed',
         align: 'center',
         baseline: 'middle',
         bold: true,
       });
     }
 
-    // ── 8. Diegetic Active-Part Highlight ─────────────────────────────
+    // Bottom-right clean molded vault panel + service keyhole
+    const vaultX = mobile ? 136 : 114;
+    const vaultY = mobile ? 394 : 224;
+    const vaultW = mobile ? 104 : 84;
+    const vaultH = mobile ? 56 : 26;
+    drawRoundedRect(ctx, vaultX, vaultY, vaultW, vaultH, 4, '#eaedf2', '#b8c1d4', 1);
+    drawPixelCircle(ctx, vaultX + vaultW - 14, vaultY + Math.round(vaultH / 2), mobile ? 5 : 3.5, '#9ea8bd');
+    drawPixelCircle(ctx, vaultX + vaultW - 14, vaultY + Math.round(vaultH / 2), 1.5, '#25293b');
+
+    // ── 4. Diegetic Active-Part Highlight ─────────────────────────────
     if (blink) {
       if (phase === 'ready' && !isSoldOut) {
-        drawCornerBrackets(ctx, coin.x - 3, coin.y - 3, coin.w + 6, coin.h + 6, '#ffe45e', 6, 2);
+        drawCornerBrackets(
+          ctx,
+          coinCx - coinR - 3,
+          coinCy - coinR - 3,
+          (coinR + 3) * 2,
+          (coinR + 3) * 2,
+          '#ffe45e',
+          5,
+          2,
+        );
       } else if (phase === 'coin_rejected') {
         drawCornerBrackets(ctx, ret.x - 3, ret.y - 3, ret.w + 6, ret.h + 6, '#ff4f6e', 5, 2);
       } else if (phase === 'cranking' && !crank.jammed) {
-        labels.drawBadge(s.canvasTurn, crankCx, crankCy + crankR + (mobile ? 11 : 9), {
-          size: mobile ? 9 : 7.5,
+        labels.drawBadge(s.canvasTurn, crankCx, crankCy + outerRingR + 10, {
+          size: mobile ? 8.5 : 7,
           color: '#1a1129',
           bg: '#ffe45e',
           border: '#1a1129',
@@ -792,16 +679,25 @@ export class MachineViewRenderer {
           padY: 1,
         });
       } else if (phase === 'dispensed') {
-        drawCornerBrackets(ctx, flap.x - 4, flap.y - 3, flap.w + 8, flap.h + 6, '#ffe45e', 7, 2);
+        drawCornerBrackets(
+          ctx,
+          chuteCx - chuteR - 4,
+          chuteCy - chuteR - 4,
+          (chuteR + 4) * 2,
+          (chuteR + 4) * 2,
+          '#ffe45e',
+          7,
+          2,
+        );
       }
     }
 
-    // ── 9. PC Right-Hand Spoiler-Free Lineup Panel ────────────────────
+    // ── 5. PC Right-Side Spoiler-Free Lineup Stand ────────────────────
     if (!mobile) {
       this.renderPcLineupStand(ctx, labels, machine, state, sim, timeSec);
     }
 
-    // ── 10. Opening Closed Capsule Centerpiece (zero spoilers!) ───────
+    // ── 6. Opening Closed Capsule Centerpiece (zero spoilers!) ────────
     if (phase === 'opening' && activeItem) {
       fillPx(ctx, -4, -4, width + 8, height + 8, 'rgba(10, 7, 24, 0.72)');
       const cx = Math.round(width / 2);
@@ -823,12 +719,10 @@ export class MachineViewRenderer {
       });
     }
 
-    // Confetti burst
     for (const p of this.confetti) {
       fillPx(ctx, p.x, p.y, p.size, p.size, p.color);
     }
 
-    // Brief flash on R / SR / SECRET
     if (this.flashAlpha > 0) {
       ctx.globalAlpha = this.flashAlpha;
       fillPx(ctx, -4, -4, width + 8, height + 8, this.flashColor);
@@ -838,9 +732,45 @@ export class MachineViewRenderer {
     ctx.restore();
   }
 
-  /**
-   * Glossy commercial Japanese gachapon ad poster ("台紙") clipped inside the front polycarbonate window.
-   */
+  private drawArrowHead(
+    ctx: CanvasRenderingContext2D,
+    tipX: number,
+    tipY: number,
+    angleRad: number,
+    size: number,
+  ): void {
+    ctx.save();
+    ctx.translate(tipX, tipY);
+    ctx.rotate(angleRad);
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.7, -size * 0.75);
+    ctx.lineTo(-size * 0.7, size * 0.75);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private drawNeighborSlice(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    hoodH: number,
+    capA: string,
+    capB: string,
+  ): void {
+    if (w <= 0) return;
+    fillPx(ctx, x, y, w, h, '#cfd5de');
+    fillPx(ctx, x, y, w, hoodH, '#36415c');
+    drawPixelCircle(ctx, x + w * 0.5, y + hoodH * 0.45, 7, capA);
+    drawPixelCircle(ctx, x + w * 0.5, y + hoodH * 0.72, 7, capB);
+    // Faint blue ring rim peeking from neighboring unit
+    drawPixelCircle(ctx, x + (x === 0 ? -10 : w + 10), y + hoodH + 62, 22, '#1e56cc');
+    fillPx(ctx, x, y, w, h, 'rgba(18, 16, 36, 0.36)');
+  }
+
   private drawAdPoster(
     ctx: CanvasRenderingContext2D,
     labels: LabelLayer,
@@ -855,17 +785,17 @@ export class MachineViewRenderer {
     const s = getStrings(state.locale);
     const t = machine.theme;
 
-    fillPx(ctx, x + 2, y + 2, w, h, 'rgba(10, 12, 26, 0.35)');
-    drawBevelBox(ctx, x, y, w, h, t.dpBgTop, '#ffffff', t.dpBgBottom, '#171329');
+    fillPx(ctx, x + 2, y + 2, w, h, 'rgba(10, 12, 26, 0.4)');
+    drawRoundedRect(ctx, x, y, w, h, 4, t.dpBgTop, '#ffffff', 1.4);
     drawDitherRect(ctx, x + 2, y + 2, w - 4, h - 4, t.dpBgTop, t.dpBgBottom, 1);
 
-    // Diagonal vivid pop-art ribbon behind featured toys
+    // Rich diagonal pop-art ribbon behind featured toys
     fillQuad(
       ctx,
       x + 2,
-      y + Math.round(h * 0.54),
+      y + Math.round(h * 0.5),
       x + w - 2,
-      y + Math.round(h * 0.30),
+      y + Math.round(h * 0.28),
       x + w - 2,
       y + h - 2,
       x + 2,
@@ -875,42 +805,36 @@ export class MachineViewRenderer {
     fillQuad(
       ctx,
       x + 2,
-      y + Math.round(h * 0.54),
+      y + Math.round(h * 0.5),
       x + w - 2,
-      y + Math.round(h * 0.30),
+      y + Math.round(h * 0.28),
       x + w - 2,
-      y + Math.round(h * 0.34),
+      y + Math.round(h * 0.32),
       x + 2,
-      y + Math.round(h * 0.58),
+      y + Math.round(h * 0.54),
       '#ffffff',
     );
 
-    // Subtle radial spotlight circle behind hero toy
-    const heroX = x + Math.round(w * 0.25);
-    const heroY = y + Math.round(h * 0.68);
-    drawPixelCircle(ctx, heroX, heroY, mobile ? 18 : 11, 'rgba(255, 250, 200, 0.28)');
-
-    // 4 real pixel-art miniature toy illustrations arranged like a real gacha ad sheet!
-    const showcaseIndices = [0, 1, 3, 5];
+    // 5 pixel-art miniature toy illustrations arranged like a real gachapon display insert!
+    const showcaseIndices = [0, 1, 2, 3, 5];
     const iconSize = mobile ? 24 : 18;
     const startX = x + (mobile ? 8 : 6);
-    const stepX = mobile ? 34 : 26;
-    const iconY = y + h - iconSize - (mobile ? 8 : 5);
+    const stepX = mobile ? 30 : 22;
+    const iconY = y + h - iconSize - (mobile ? 10 : 6);
     showcaseIndices.forEach((itemIdx, pos) => {
       const it = machine.items[itemIdx];
       if (!it) return;
-      drawItemSprite(ctx, it.visual, startX + pos * stepX, iconY - (pos === 0 ? 2 : 0), iconSize, false);
+      drawItemSprite(ctx, it.visual, startX + pos * stepX, iconY - (pos === 2 ? 3 : 0), iconSize, false);
     });
 
-    // Clear plastic corner retainer clips (authentic Bandai mounting detail!)
-    const clipCol = '#eef4ff';
-    fillPx(ctx, x - 1, y + 3, 4, 3, clipCol);
-    fillPx(ctx, x + w - 3, y + 3, 4, 3, clipCol);
-    fillPx(ctx, x - 1, y + h - 6, 4, 3, clipCol);
-    fillPx(ctx, x + w - 3, y + h - 6, 4, 3, clipCol);
+    // Clear corner retainer clips
+    fillPx(ctx, x - 1, y + 4, 3, 3, '#eef4ff');
+    fillPx(ctx, x + w - 2, y + 4, 3, 3, '#eef4ff');
+    fillPx(ctx, x - 1, y + h - 7, 3, 3, '#eef4ff');
+    fillPx(ctx, x + w - 2, y + h - 7, 3, 3, '#eef4ff');
 
-    // Crisp Hi-DPI poster typography
-    labels.drawText(pickLocaleText(machine.title, state.locale), x + 5, y + (mobile ? 5 : 3), {
+    // Crisp Hi-DPI title + "全7種" pill + bright circular red/yellow price badge!
+    labels.drawText(pickLocaleText(machine.title, state.locale), x + 6, y + (mobile ? 7 : 5), {
       size: mobile ? 10.5 : 8.5,
       color: '#ffffff',
       outline: '#160d29',
@@ -918,7 +842,7 @@ export class MachineViewRenderer {
       bold: true,
       maxWidth: w - (mobile ? 46 : 38),
     });
-    labels.drawBadge(s.canvasAllSeries(machine.items.length), x + (mobile ? 26 : 20), y + (mobile ? 28 : 20), {
+    labels.drawBadge(s.canvasAllSeries(machine.items.length), x + (mobile ? 28 : 22), y + (mobile ? 32 : 24), {
       size: mobile ? 8 : 6.6,
       color: '#1b1129',
       bg: '#ffe45e',
@@ -927,14 +851,13 @@ export class MachineViewRenderer {
       padY: 1,
     });
 
-    // Classic bright red/yellow circular price seal on poster right side
-    const sealR = mobile ? 17 : 13;
+    const sealR = mobile ? 18 : 14;
     const sealCx = x + w - sealR - 4;
     const sealCy = y + h - sealR - 5;
     drawPixelCircle(ctx, sealCx, sealCy, sealR + 2, '#1a0c1e');
     drawPixelCircle(ctx, sealCx, sealCy, sealR + 1, '#ffe45e');
     drawPixelCircle(ctx, sealCx, sealCy, sealR - 1, '#e02b46');
-    labels.drawText(`¥${machine.priceYen}`, sealCx, sealCy + 0.5, {
+    labels.drawText(`¥${machine.priceYen}`, sealCx, sealCy, {
       size: mobile ? 9.5 : 7.8,
       color: '#fff9d6',
       align: 'center',
@@ -945,9 +868,6 @@ export class MachineViewRenderer {
     });
   }
 
-  /**
-   * Right-side shop POP stand. STRICTLY reads `state.everObtained` — never spoils unopened capsules!
-   */
   private renderPcLineupStand(
     ctx: CanvasRenderingContext2D,
     labels: LabelLayer,
