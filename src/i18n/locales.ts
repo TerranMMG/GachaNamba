@@ -108,6 +108,7 @@ export interface UiStrings {
   canvasLowStock: string;
   canvasLineupTitle: string;
   canvasAllDone: string;
+  canvasAllSeries: (count: number) => string;
   canvasSetWord: string;
   canvasStockWord: string;
   canvasFlagPopular: string;
@@ -224,7 +225,7 @@ const ZH_TW: UiStrings = {
     '1998': '世紀末電氣街',
   },
   canvasChanger: '両替機',
-  canvasChangerSub: '千→百円',
+  canvasChangerSub: '千円→百円',
   canvasTopUp: '領零用錢',
   canvasBin: '空殼回收',
   canvasSoon: '調整中',
@@ -239,6 +240,7 @@ const ZH_TW: UiStrings = {
   canvasLowStock: '剩',
   canvasLineupTitle: '本機台陣容',
   canvasAllDone: '全套集齊',
+  canvasAllSeries: (count) => `全${count}種`,
   canvasSetWord: '進度',
   canvasStockWord: '剩餘',
   canvasFlagPopular: '人氣！',
@@ -355,7 +357,7 @@ const JA: UiStrings = {
     '1998': '世紀末でんでんタウン',
   },
   canvasChanger: '両替機',
-  canvasChangerSub: '千→百円',
+  canvasChangerSub: '千円→百円',
   canvasTopUp: 'お小遣い',
   canvasBin: '空カプセル',
   canvasSoon: '調整中',
@@ -370,6 +372,7 @@ const JA: UiStrings = {
   canvasLowStock: '残',
   canvasLineupTitle: 'ラインナップ',
   canvasAllDone: 'コンプ！',
+  canvasAllSeries: (count) => `全${count}種`,
   canvasSetWord: '図鑑',
   canvasStockWord: '残',
   canvasFlagPopular: '人気！',

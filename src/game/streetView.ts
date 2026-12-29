@@ -2,7 +2,9 @@ import { ERAS, WEATHERS } from '../content/eras.ts';
 import { MACHINES } from '../content/machines/index.ts';
 import { getMachineDrumTotal } from '../content/machines/schema.ts';
 import type { MachineDefinition } from '../content/machines/schema.ts';
+import { drawItemSprite } from '../content/sprites.ts';
 import type { DrumSimulation } from '../engine/capsulePhysics.ts';
+import type { LabelLayer } from '../engine/labelLayer.ts';
 import {
   drawBevelBox,
   drawCornerBrackets,
@@ -13,7 +15,6 @@ import {
   drawPixelCircle,
   drawPixelCoin,
   drawPixelSparkle,
-  drawPixelText,
   fillPx,
 } from '../engine/pixelRenderer.ts';
 import { getStrings } from '../i18n/locales.ts';
@@ -37,6 +38,51 @@ interface RainDrop {
   y: number;
   speed: number;
   len: number;
+}
+
+function fillQuad(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x3: number,
+  y3: number,
+  x4: number,
+  y4: number,
+  color: string,
+): void {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(Math.round(x1), Math.round(y1));
+  ctx.lineTo(Math.round(x2), Math.round(y2));
+  ctx.lineTo(Math.round(x3), Math.round(y3));
+  ctx.lineTo(Math.round(x4), Math.round(y4));
+  ctx.closePath();
+  ctx.fill();
+}
+
+function strokeQuad(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x3: number,
+  y3: number,
+  x4: number,
+  y4: number,
+  color: string,
+): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(Math.round(x1) + 0.5, Math.round(y1) + 0.5);
+  ctx.lineTo(Math.round(x2) + 0.5, Math.round(y2) + 0.5);
+  ctx.lineTo(Math.round(x3) + 0.5, Math.round(y3) + 0.5);
+  ctx.lineTo(Math.round(x4) + 0.5, Math.round(y4) + 0.5);
+  ctx.closePath();
+  ctx.stroke();
 }
 
 export class StreetViewRenderer {
@@ -127,12 +173,10 @@ export class StreetViewRenderer {
   private layoutStations(width: number, height: number, mobile: boolean): StreetStation[] {
     const stations: StreetStation[] = [];
     if (mobile) {
-      // Mobile portrait (270×480): smooth horizontal aisle carousel of 2-tier racks
       const floorY = height - 66;
-      const spacing = 186;
+      const spacing = 190;
       const originX = Math.round(width / 2 - 58 - this.cameraX);
 
-      // Station 0: Indoor coin exchanger
       stations.push({
         kind: 'changer',
         id: 'changer',
@@ -142,7 +186,6 @@ export class StreetViewRenderer {
         h: 226,
       });
 
-      // Stations 1..N: 2-tier modular columns with playable machine at eye level
       MACHINES.forEach((m, idx) => {
         stations.push({
           kind: 'machine',
@@ -150,7 +193,7 @@ export class StreetViewRenderer {
           machine: m,
           x: originX + spacing * (idx + 1) - 4,
           y: floorY - 196,
-          w: 124,
+          w: 120,
           h: 184,
         });
       });
@@ -161,7 +204,7 @@ export class StreetViewRenderer {
         id: 'soon',
         x: originX + spacing * soonIdx - 2,
         y: floorY - 196,
-        w: 118,
+        w: 114,
         h: 184,
       });
 
@@ -174,23 +217,20 @@ export class StreetViewRenderer {
         h: 134,
       });
     } else {
-      // PC landscape (480×270): authentic indoor aisle wall with window on left, changer, 2-tier racks, and transparent bin
       const floorY = 232;
       const count = MACHINES.length;
-      const colW = count <= 3 ? 76 : Math.max(54, Math.floor(236 / count));
-      const gap = count <= 3 ? 10 : 6;
+      const colW = count <= 3 ? 72 : Math.max(52, Math.floor(220 / count));
+      const gap = count <= 3 ? 16 : 10;
 
-      // Slim indoor bill exchanger next to entrance glass
       stations.push({
         kind: 'changer',
         id: 'changer',
-        x: 88,
+        x: 84,
         y: floorY - 138,
-        w: 52,
+        w: 50,
         h: 138,
       });
 
-      // Playable eye-level bays inside 2-tier stacked racks
       let cursorX = 148;
       for (const m of MACHINES) {
         stations.push({
@@ -205,23 +245,21 @@ export class StreetViewRenderer {
         cursorX += colW + gap;
       }
 
-      // Expansion 2-tier column ("調整中")
       stations.push({
         kind: 'soon',
         id: 'soon',
-        x: Math.min(342, cursorX),
+        x: Math.min(324, cursorX),
         y: floorY - 108,
-        w: 72,
+        w: 68,
         h: 98,
       });
 
-      // Tall transparent cylindrical capsule recycle bin on right
       stations.push({
         kind: 'bin',
         id: 'bin',
-        x: 422,
+        x: 414,
         y: floorY - 94,
-        w: 50,
+        w: 52,
         h: 94,
       });
     }
@@ -230,7 +268,7 @@ export class StreetViewRenderer {
   }
 
   getMobileSnapOffset(stationIndex: number): number {
-    return stationIndex * 186;
+    return stationIndex * 190;
   }
 
   hitTest(lx: number, ly: number): StreetStation | null {
@@ -245,6 +283,7 @@ export class StreetViewRenderer {
 
   render(
     ctx: CanvasRenderingContext2D,
+    labels: LabelLayer,
     width: number,
     height: number,
     mobile: boolean,
@@ -256,7 +295,7 @@ export class StreetViewRenderer {
     const weather = WEATHERS[state.weather];
     const s = getStrings(state.locale);
     const floorY = mobile ? height - 66 : 232;
-    const ceilH = mobile ? 66 : 42;
+    const ceilH = mobile ? 68 : 42;
 
     // ── 1. Bright Indoor Shop Ceiling & Fluorescent Tube Grid ─────────
     const wallBase = state.era === '1985' ? '#e8dcc5' : state.era === '1992' ? '#d9dff0' : '#e4eef7';
@@ -265,19 +304,17 @@ export class StreetViewRenderer {
     const ceilBot = state.era === '1985' ? '#8c7258' : state.era === '1992' ? '#453e75' : '#496385';
 
     drawDitherRect(ctx, 0, 0, width, ceilH, ceilTop, ceilBot, 2);
-    // Perspective recessed ceiling lighting bars
     const flicker = Math.sin(timeSec * 29) * Math.sin(timeSec * 8.1) > 0.92 ? 0.72 : 1;
     ctx.globalAlpha = flicker;
-    for (let lx = 26; lx < width - 20; lx += mobile ? 108 : 112) {
+    for (let lx = 24; lx < width - 20; lx += mobile ? 108 : 112) {
       drawBevelBox(ctx, lx, ceilH - 12, mobile ? 76 : 68, 6, '#ffffff', '#ffffff', '#cfd8e8', '#2a243d');
       ctx.fillStyle = era.lampGlow;
       ctx.fillRect(lx - 6, ceilH - 6, (mobile ? 76 : 68) + 12, 16);
     }
     ctx.globalAlpha = 1;
 
-    // ── 2. Indoor Shop Back Wall & Subtle Recessed Aisle Depth ────────
+    // ── 2. Indoor Shop Back Wall ──────────────────────────────────────
     drawDitherRect(ctx, 0, ceilH, width, floorY - ceilH, wallBase, wallShade, 2);
-    // Subtle vertical wall paneling seams
     ctx.fillStyle = 'rgba(40, 32, 62, 0.10)';
     for (let x = 0; x < width; x += 28) {
       ctx.fillRect(x, ceilH, 1, floorY - ceilH);
@@ -286,39 +323,41 @@ export class StreetViewRenderer {
     // ── 3. Glass Storefront Window Looking Out to Namba Alley Weather ──
     const win = mobile
       ? { x: -20 + Math.round(-this.cameraX * 0.25), y: ceilH + 34, w: 66, h: 170 }
-      : { x: 8, y: ceilH + 14, w: 72, h: floorY - ceilH - 26 };
+      : { x: 8, y: ceilH + 14, w: 68, h: floorY - ceilH - 26 };
     if (win.x + win.w > 0 && win.x < width) {
       this.drawStorefrontWindow(ctx, win.x, win.y, win.w, win.h, state, timeSec);
     }
 
-    // ── 4. Overhead Hanging Shop Signboard (100% Localized CJK/Kana) ──
+    // ── 4. Overhead Hanging Shop Signboard (Hi-DPI crisp CJK/JP!) ─────
     const signW = mobile ? 204 : 210;
     const signX = Math.round((width - signW) / 2);
     const signY = mobile ? 8 : 5;
-    const signH = mobile ? 44 : 30;
-    // Hanging rods
+    const signH = mobile ? 46 : 31;
     fillPx(ctx, signX + 18, 0, 2, signY, '#1c182e');
     fillPx(ctx, signX + signW - 20, 0, 2, signY, '#1c182e');
     drawBevelBox(ctx, signX, signY, signW, signH, era.signBg, era.signBorder, '#120b1f', '#0d0917');
-    drawPixelText(ctx, s.signShopTitle, Math.round(width / 2), signY + (mobile ? 6 : 3), {
+    labels.drawText(s.signShopTitle, width / 2, signY + (mobile ? 17 : 12), {
       size: mobile ? 14 : 13,
       color: era.signText,
       align: 'center',
+      baseline: 'middle',
       shadow: '#140b24',
       bold: true,
     });
-    drawPixelText(ctx, `${era.yearRange} ${s.signEraSub[state.era]}`, Math.round(width / 2), signY + (mobile ? 26 : 18), {
-      size: mobile ? 9 : 8,
+    labels.drawText(`${era.yearRange} ${s.signEraSub[state.era]}`, width / 2, signY + (mobile ? 35 : 24.5), {
+      size: mobile ? 9 : 7.8,
       color: era.signSub,
       align: 'center',
+      baseline: 'middle',
+      bold: true,
     });
 
-    // Small colorful hanging aisle POP flags inside shop ceiling
+    // Hanging colorful POP flags flanking overhead signboard (zero overlap with rack roofs!)
     if (!mobile) {
-      this.drawHangingFlag(ctx, 184, ceilH + 2, '#e83e6c', s.canvasFlagPopular, '#fff9d6');
-      this.drawHangingFlag(ctx, 276, ceilH + 2, '#1f9e8e', s.canvasFlagNew, '#ffffff');
+      this.drawHangingFlag(ctx, labels, 74, 13, '#e83e6c', s.canvasFlagPopular, '#fff9d6');
+      this.drawHangingFlag(ctx, labels, 358, 13, '#1f9e8e', s.canvasFlagNew, '#ffffff');
     } else {
-      this.drawHangingFlag(ctx, width - 58, ceilH + 4, '#e83e6c', s.canvasFlagPopular, '#fff9d6');
+      this.drawHangingFlag(ctx, labels, width - 62, ceilH + 4, '#e83e6c', s.canvasFlagPopular, '#fff9d6');
     }
 
     // Baseboard trim
@@ -341,18 +380,18 @@ export class StreetViewRenderer {
     }
     fillPx(ctx, 0, floorY, width, 2, '#241f36');
 
-    // ── 6. Render Stacked Indoor Stations ─────────────────────────────
+    // ── 6. Render 3/4 Pseudo-3D Stacked Indoor Stations ───────────────
     const stations = this.layoutStations(width, height, mobile);
     for (const st of stations) {
       const hovered = this.hoveredId === st.id;
       if (st.kind === 'changer') {
-        this.drawIndoorChanger(ctx, st, state, timeSec, hovered, mobile);
+        this.drawIndoorChanger(ctx, labels, st, state, timeSec, hovered, mobile);
       } else if (st.kind === 'machine' && st.machine) {
-        this.drawStackedMachineColumn(ctx, st, st.machine, state, sims[st.machine.id], floorY, timeSec, hovered, mobile);
+        this.drawStackedMachineColumn(ctx, labels, st, st.machine, state, sims[st.machine.id], floorY, timeSec, hovered, mobile);
       } else if (st.kind === 'soon') {
-        this.drawStackedSoonColumn(ctx, st, floorY, hovered, mobile, state);
+        this.drawStackedSoonColumn(ctx, labels, st, floorY, hovered, mobile, state);
       } else if (st.kind === 'bin') {
-        this.drawTransparentRecycleBin(ctx, st, hovered, mobile, state);
+        this.drawTransparentRecycleBin(ctx, labels, st, hovered, mobile, state);
       }
     }
 
@@ -361,7 +400,7 @@ export class StreetViewRenderer {
       drawPixelCoin(ctx, c.x, c.y, 4);
     }
 
-    // ── 8. Subtle Era Lighting Wash (keeps indoors cozy & bright!) ────
+    // ── 8. Gentle Era Lighting Wash ───────────────────────────────────
     if (weather.ambientAlpha > 0) {
       ctx.globalAlpha = weather.ambientAlpha * 0.35;
       fillPx(ctx, 0, 0, width, height, weather.ambientTint);
@@ -380,27 +419,23 @@ export class StreetViewRenderer {
   ): void {
     const weather = WEATHERS[state.weather];
     drawBevelBox(ctx, x, y, w, h, '#3d394d', '#7d7796', '#1c1926', '#120f1c');
-    // Exterior sky & distant alley silhouettes seen through the shop glass
     const gx = x + 4;
     const gy = y + 4;
     const gw = w - 8;
     const gh = h - 8;
     drawDitherRect(ctx, gx, gy, gw, gh, weather.skyTop, weather.skyBottom, 2);
 
-    // Distant Osaka building silhouettes outside
     fillPx(ctx, gx, gy + Math.round(gh * 0.56), Math.round(gw * 0.38), Math.round(gh * 0.44), '#1f1c33');
     fillPx(ctx, gx + Math.round(gw * 0.34), gy + Math.round(gh * 0.42), Math.round(gw * 0.42), Math.round(gh * 0.58), '#181629');
     fillPx(ctx, gx + Math.round(gw * 0.7), gy + Math.round(gh * 0.62), gw - Math.round(gw * 0.7), Math.round(gh * 0.38), '#26213d');
 
-    // Warm distant neon window specks at night/sunset
     if (state.weather !== 'afternoon') {
       const lit = Math.floor(timeSec * 2) % 2 === 0;
       fillPx(ctx, gx + 10, gy + Math.round(gh * 0.64), 4, 4, '#ffe48a');
-      fillPx(ctx, gx + 30, gy + Math.round(gh * 0.5), 3, 12, lit ? '#ff6ec7' : '#d1439d');
-      fillPx(ctx, gx + 38, gy + Math.round(gh * 0.54), 4, 3, '#47f0ff');
+      fillPx(ctx, gx + 28, gy + Math.round(gh * 0.5), 3, 12, lit ? '#ff6ec7' : '#d1439d');
+      fillPx(ctx, gx + 36, gy + Math.round(gh * 0.54), 4, 3, '#47f0ff');
     }
 
-    // Rain streaks visible outside the glass pane
     if (weather.rain) {
       ctx.save();
       ctx.beginPath();
@@ -413,7 +448,6 @@ export class StreetViewRenderer {
       ctx.restore();
     }
 
-    // Window mullions + diagonal indoor glass glare
     fillPx(ctx, gx, gy + Math.round(gh * 0.52), gw, 3, '#4d4861');
     fillPx(ctx, gx + Math.round(gw / 2) - 1, gy, 3, gh, '#4d4861');
     fillPx(ctx, gx + 6, gy + 4, 3, 28, 'rgba(255,255,255,0.22)');
@@ -422,27 +456,30 @@ export class StreetViewRenderer {
 
   private drawHangingFlag(
     ctx: CanvasRenderingContext2D,
+    labels: LabelLayer,
     x: number,
     y: number,
     bg: string,
     text: string,
     textColor: string,
   ): void {
-    const w = 44;
-    const h = 15;
+    const w = 48;
+    const h = 16;
     fillPx(ctx, x + 6, y - 4, 1, 4, '#241e38');
     fillPx(ctx, x + w - 7, y - 4, 1, 4, '#241e38');
     drawBevelBox(ctx, x, y, w, h, bg, '#fff3cf', '#2b1222', '#170c1f');
-    drawPixelText(ctx, text, x + Math.round(w / 2), y + 2, {
-      size: 8,
+    labels.drawText(text, x + w / 2, y + h / 2 + 0.5, {
+      size: 8.2,
       color: textColor,
       align: 'center',
+      baseline: 'middle',
       bold: true,
     });
   }
 
   private drawIndoorChanger(
     ctx: CanvasRenderingContext2D,
+    labels: LabelLayer,
     st: StreetStation,
     state: GameState,
     timeSec: number,
@@ -451,33 +488,42 @@ export class StreetViewRenderer {
   ): void {
     const { x, y, w, h } = st;
     const s = getStrings(state.locale);
+    const dx = mobile ? 8 : 7;
+    const dy = mobile ? 5 : 4;
 
-    // Caster base shadow
-    fillPx(ctx, x - 1, y + h - 2, w + 2, 4, 'rgba(18, 12, 34, 0.36)');
-    // Slim authentic Japanese shop money changer (pearl silver + cobalt blue front)
+    fillPx(ctx, x - 1, y + h - 2, w + dx + 3, 4, 'rgba(18, 12, 34, 0.34)');
+    // 3D top & right side body
+    fillQuad(ctx, x, y, x + w, y, x + w + dx, y - dy, x + dx, y - dy, '#ffffff');
+    strokeQuad(ctx, x, y, x + w, y, x + w + dx, y - dy, x + dx, y - dy, '#22263b');
+    fillQuad(ctx, x + w, y, x + w + dx, y - dy, x + w + dx, y + h - dy, x + w, y + h, '#a7b3c9');
+    strokeQuad(ctx, x + w, y, x + w + dx, y - dy, x + w + dx, y + h - dy, x + w, y + h, '#22263b');
+
+    // Front body
     drawBevelBox(ctx, x, y, w, h, '#e8edf5', '#ffffff', '#94a2bd', '#22263b');
     drawBevelBox(ctx, x + 3, y + 4, w - 6, h - 14, '#2764a6', '#5ea5eb', '#163b66', '#162238');
 
-    // Illuminated top marquee
-    const hdrH = mobile ? 38 : 26;
+    const hdrH = mobile ? 38 : 34;
     drawBevelBox(ctx, x + 5, y + 7, w - 10, hdrH, '#ffe866', '#fff9cc', '#d49d15', '#291e0b');
-    drawPixelText(ctx, s.canvasChanger, Math.round(x + w / 2), y + (mobile ? 10 : 8), {
-      size: mobile ? 13 : 10,
+    labels.drawText(s.canvasChanger, x + w / 2, y + (mobile ? 19 : 17.5), {
+      size: mobile ? 12 : 9.2,
       color: '#1b1429',
       align: 'center',
+      baseline: 'middle',
       bold: true,
     });
-    drawPixelText(ctx, s.canvasChangerSub, Math.round(x + w / 2), y + (mobile ? 28 : 21), {
-      size: mobile ? 9 : 8,
+    labels.drawText(s.canvasChangerSub, x + w / 2, y + (mobile ? 35 : 31.5), {
+      size: mobile ? 7.8 : 5.8,
       color: '#2b2438',
       align: 'center',
+      baseline: 'middle',
+      bold: true,
+      maxWidth: w - 14,
     });
 
-    // Status display panel
     const blink = Math.floor(timeSec * 3) % 2 === 0;
     const hasBills = state.bills1000 > 0;
     const ledY = y + hdrH + (mobile ? 14 : 10);
-    drawBevelBox(ctx, x + 7, ledY, w - 14, mobile ? 22 : 16, '#141a2b', '#415375', '#0a0e17');
+    drawBevelBox(ctx, x + 6, ledY, w - 12, mobile ? 22 : 16, '#141a2b', '#415375', '#0a0e17');
     if (hasBills) {
       drawPixelAscii(
         ctx,
@@ -489,15 +535,16 @@ export class StreetViewRenderer {
         'center',
       );
     } else {
-      drawPixelText(ctx, s.canvasTopUp, Math.round(x + w / 2), ledY + (mobile ? 5 : 2), {
-        size: mobile ? 10 : 8,
+      labels.drawText(s.canvasTopUp, x + w / 2, ledY + (mobile ? 11 : 8), {
+        size: mobile ? 8.5 : 6.6,
         color: blink ? '#ffe866' : '#ff9c47',
         align: 'center',
+        baseline: 'middle',
         bold: true,
+        maxWidth: w - 14,
       });
     }
 
-    // Bill feeder bezel
     const slotY = ledY + (mobile ? 34 : 26);
     drawBevelBox(ctx, x + 8, slotY, w - 16, mobile ? 20 : 14, '#151a26', '#6980a6', '#0c0f17');
     fillPx(ctx, x + 12, slotY + (mobile ? 9 : 6), w - 24, 2, '#6dff9b');
@@ -506,18 +553,16 @@ export class StreetViewRenderer {
       drawPixelBill(ctx, Math.round(x + w / 2 - 11), slotY + 4 - Math.round(slide), 22, 10);
     }
 
-    // Bottom coin dispenser dish
     const trayY = y + h - (mobile ? 58 : 42);
     drawBevelBox(ctx, x + 8, trayY, w - 16, mobile ? 36 : 26, '#141926', '#728ab0', '#0a0d14');
     drawPixelCoin(ctx, x + w / 2 - 5, trayY + (mobile ? 22 : 16), 3);
     drawPixelCoin(ctx, x + w / 2 + 5, trayY + (mobile ? 24 : 17), 3);
 
-    // Caster feet
     fillPx(ctx, x + 4, y + h - 5, 6, 5, '#2b2e3d');
     fillPx(ctx, x + w - 10, y + h - 5, 6, 5, '#2b2e3d');
 
     if (hovered) {
-      drawCornerBrackets(ctx, x - 3, y - 3, w + 6, h + 6, '#ffe45e', 7, 2);
+      drawCornerBrackets(ctx, x - 3, y - 3, w + dx + 5, h + 5, '#ffe45e', 7, 2);
     }
     if (!hasBills && blink) {
       drawPixelSparkle(ctx, x + w - 6, y + 6, 4, '#ffe45e');
@@ -525,11 +570,11 @@ export class StreetViewRenderer {
   }
 
   /**
-   * Renders a realistic 2-tier stacked Bandai Gashapon Station / Gacha-2 Ez modular rack.
-   * Upper tier is a real decorative companion "調整中" unit; lower eye-level tier (`st`) is the playable bay!
+   * 3/4 Pseudo-3D stacked modern Bandai Gashapon Station column with visible side polycarbonate & mounted mini ad poster.
    */
   private drawStackedMachineColumn(
     ctx: CanvasRenderingContext2D,
+    labels: LabelLayer,
     st: StreetStation,
     machine: MachineDefinition,
     state: GameState,
@@ -545,65 +590,59 @@ export class StreetViewRenderer {
     const remaining = state.drums[machine.id]?.length ?? 0;
     const total = getMachineDrumTotal(machine);
     const progress = getMachineProgress(state, machine);
+    const dx = mobile ? 9 : 7;
+    const dy = mobile ? 5 : 4;
 
     // 1. Metal caster-wheel plinth resting on shop floor
     const plinthH = floorY - (y + h);
-    fillPx(ctx, x - 2, floorY - 2, w + 4, 4, 'rgba(18, 12, 34, 0.34)');
+    fillPx(ctx, x - 2, floorY - 2, w + dx + 4, 4, 'rgba(18, 12, 34, 0.32)');
+    fillQuad(ctx, x + w - 1, y + h, x + w + dx - 1, y + h - dy, x + w + dx - 1, floorY - 3 - dy, x + w - 1, floorY - 3, '#2b2e3d');
     drawBevelBox(ctx, x + 1, y + h, w - 2, plinthH - 3, '#454a5e', '#767d96', '#252836');
     fillPx(ctx, x + 5, floorY - 4, 6, 4, '#1b1d26');
     fillPx(ctx, x + w - 11, floorY - 4, 6, 4, '#1b1d26');
 
-    // 2. Upper stacked companion unit (gives unmistakable gachapon shop vertical wall density!)
+    // 2. Upper stacked companion unit (with 3D lid & side panel)
     const upperH = mobile ? 94 : 62;
     const upperY = y - upperH - 1;
+    fillQuad(ctx, x, upperY, x + w, upperY, x + w + dx, upperY - dy, x + dx, upperY - dy, '#ffffff');
+    strokeQuad(ctx, x, upperY, x + w, upperY, x + w + dx, upperY - dy, x + dx, upperY - dy, '#282a3d');
+    fillQuad(ctx, x + w, upperY, x + w + dx, upperY - dy, x + w + dx, upperY + upperH - dy, x + w, upperY + upperH, '#b8c2d4');
+    strokeQuad(ctx, x + w, upperY, x + w + dx, upperY - dy, x + w + dx, upperY + upperH - dy, x + w, upperY + upperH, '#282a3d');
+
     drawBevelBox(ctx, x, upperY, w, upperH, '#f0f2f7', '#ffffff', '#b5bed1', '#282a3d');
     const uWinH = Math.round(upperH * 0.44);
     drawBevelBox(ctx, x + 5, upperY + 5, w - 10, uWinH, '#e3e8f2', '#ffffff', '#94a0b8', '#454d66');
-    // Subtle decorative silhouette capsules inside upper stacked unit
     fillPx(ctx, x + 8, upperY + 8, w - 16, uWinH - 6, '#eef2f9');
-    drawPixelText(ctx, s.canvasSoon, Math.round(x + w / 2), upperY + 5 + Math.round((uWinH - 12) / 2), {
-      size: mobile ? 10 : 8,
-      color: '#6b728c',
+    labels.drawText(s.canvasSoon, x + w / 2, upperY + 5 + uWinH / 2, {
+      size: mobile ? 9.5 : 7.5,
+      color: '#5f6680',
       align: 'center',
+      baseline: 'middle',
+      bold: true,
     });
-    // Upper dummy coin slot + knob + flap
     const uDeckY = upperY + 7 + uWinH;
     fillPx(ctx, x + 10, uDeckY + 4, 4, 8, '#4a5066');
     drawPixelCircle(ctx, x + Math.round(w * 0.62), uDeckY + (mobile ? 16 : 10), mobile ? 8 : 5, '#cfd5e3');
     drawBevelBox(ctx, x + 14, upperY + upperH - (mobile ? 18 : 11), w - 28, mobile ? 13 : 8, '#3b3e4f', '#6c728a', '#1d1f29');
 
-    // 3. Playable Eye-Level Unit (Bandai pearl-white modular body!)
-    drawBevelBox(ctx, x, y, w, h, '#f7f9fc', '#ffffff', '#b4bfd4', '#222436');
-    // Side interlock seam lines
-    fillPx(ctx, x + 2, y + 8, 1, h - 16, '#d0d8e8');
-    fillPx(ctx, x + w - 3, y + 8, 1, h - 16, '#d0d8e8');
-
-    // Clear polycarbonate display box (upper half holds colorful POP card + live capsules below)
-    const boxX = x + 5;
+    // 3. Playable Eye-Level Unit (3/4 pseudo-3D Bandai pearl-white shell!)
+    fillQuad(ctx, x + w, y, x + w + dx, y - dy, x + w + dx, y + h - dy, x + w, y + h, '#b8c2d4');
+    strokeQuad(ctx, x + w, y, x + w + dx, y - dy, x + w + dx, y + h - dy, x + w, y + h, '#222436');
+    // Side polycarbonate clear depth window slice
     const boxY = y + 5;
-    const boxW = w - 10;
     const boxH = mobile ? 96 : 52;
+    fillQuad(ctx, x + w, boxY, x + w + dx - 1, boxY - dy + 1, x + w + dx - 1, boxY + boxH - dy + 1, x + w, boxY + boxH, '#2e3a59');
+    strokeQuad(ctx, x + w, boxY, x + w + dx - 1, boxY - dy + 1, x + w + dx - 1, boxY + boxH - dy + 1, x + w, boxY + boxH, '#7e90b0');
+
+    drawBevelBox(ctx, x, y, w, h, '#f7f9fc', '#ffffff', '#b4bfd4', '#222436');
+
+    // Front clear polycarbonate box
+    const boxX = x + 5;
+    const boxW = w - 10;
     drawBevelBox(ctx, boxX, boxY, boxW, boxH, '#1e2238', '#ffffff', '#75829c', '#2a304a');
 
-    // Internal colorful POP card header (like a real Gashapon Station display sheet!)
-    const popH = mobile ? 26 : 16;
-    drawDitherRect(ctx, boxX + 2, boxY + 2, boxW - 4, popH, t.dpBgTop, t.dpBgBottom, 1);
-    fillPx(ctx, boxX + 2, boxY + popH + 1, boxW - 4, 1, t.dpBorder);
-    drawPixelAscii(ctx, machine.code, boxX + 5, boxY + (mobile ? 7 : 5), '#ffe45e', mobile ? 2 : 1, 'left', '#140c29');
-    // Classic circular price sticker on POP card
-    const priceR = mobile ? 9 : 6;
-    drawPixelCircle(ctx, boxX + boxW - priceR - 3, boxY + 2 + Math.round(popH / 2), priceR, '#e8384f');
-    drawPixelAscii(
-      ctx,
-      `${machine.priceYen}`,
-      boxX + boxW - priceR - 3,
-      boxY + Math.round(popH / 2) - 1,
-      '#fff8c9',
-      1,
-      'center',
-    );
-
-    // Live physics capsule chamber beneath the POP card
+    // Live physics capsule chamber beneath mounted mini Ad Poster
+    const popH = mobile ? 36 : 21;
     const chamY = boxY + popH + 2;
     const chamH = boxH - popH - 4;
     drawDitherRect(ctx, boxX + 2, chamY, boxW - 4, chamH, '#2f3554', '#181c30', 2);
@@ -624,10 +663,57 @@ export class StreetViewRenderer {
     }
     ctx.restore();
 
-    // Realistic vertical polycarbonate glare
-    fillPx(ctx, boxX + 5, chamY + 2, 2, chamH - 6, 'rgba(255,255,255,0.22)');
+    // Mounted mini Product Ad Poster inside upper clear glass (real toy icons + price burst!)
+    const posterX = boxX + 4;
+    const posterY = boxY + 2;
+    const posterW = boxW - 8;
+    drawBevelBox(ctx, posterX, posterY, posterW, popH, t.dpBgTop, '#ffffff', t.dpBgBottom, '#1b1530');
+    fillQuad(
+      ctx,
+      posterX + 1,
+      posterY + Math.round(popH * 0.56),
+      posterX + posterW - 1,
+      posterY + Math.round(popH * 0.34),
+      posterX + posterW - 1,
+      posterY + popH - 1,
+      posterX + 1,
+      posterY + popH - 1,
+      t.accent,
+    );
+    const miniCount = mobile ? 3 : 2;
+    const miniSize = mobile ? 16 : 12;
+    for (let i = 0; i < miniCount; i += 1) {
+      const it = machine.items[i === 0 ? 0 : i === 1 ? 3 : 5];
+      if (!it) continue;
+      drawItemSprite(
+        ctx,
+        it.visual,
+        posterX + (mobile ? 4 : 3) + i * (mobile ? 21 : 16),
+        posterY + popH - miniSize - 2,
+        miniSize,
+        false,
+      );
+    }
+    drawPixelAscii(ctx, machine.code, posterX + 3, posterY + 2, '#ffe45e', 1, 'left', '#140c29');
+    // Circular red price sticker (centered crisp ¥ label inside!)
+    const priceR = mobile ? 9 : 8;
+    const sealX = posterX + posterW - priceR - 2;
+    const sealY = posterY + Math.round(popH / 2);
+    drawPixelCircle(ctx, sealX, sealY, priceR + 1, '#ffe45e');
+    drawPixelCircle(ctx, sealX, sealY, priceR, '#e02b46');
+    labels.drawText(`¥${machine.priceYen}`, sealX, sealY, {
+      size: mobile ? 6.4 : 5.2,
+      color: '#fff8cf',
+      align: 'center',
+      baseline: 'middle',
+      bold: true,
+      maxWidth: priceR * 2 - 2,
+    });
 
-    // Lower mechanical fascia (white plastic + chrome coin plate + molded wing handle + arched flap)
+    // Glass glare sweep over clear box & ad poster
+    fillPx(ctx, boxX + 5, boxY + 2, 2, boxH - 6, 'rgba(255,255,255,0.20)');
+
+    // Lower mechanical fascia (white plastic + chrome coin plate + bow-tie wing handle + recessed flap)
     const deckY = boxY + boxH + 3;
     const deckH = y + h - deckY - 4;
     fillPx(ctx, x + 5, deckY, w - 10, deckH, '#ebeff7');
@@ -637,40 +723,46 @@ export class StreetViewRenderer {
     const slotW = mobile ? 22 : 14;
     const slotH = mobile ? 34 : 20;
     drawBevelBox(ctx, x + 8, deckY + 4, slotW, slotH, '#cbd4e3', '#ffffff', '#6d7894', '#384057');
-    fillPx(ctx, x + 8 + Math.round(slotW / 2) - 1, deckY + 9, 2, slotH - 10, '#181a29');
+    if (remaining === 0) {
+      fillPx(ctx, x + 9, deckY + 10, slotW - 2, Math.round(slotH * 0.45), '#d92942');
+    } else {
+      fillPx(ctx, x + 8 + Math.round(slotW / 2) - 1, deckY + 9, 2, slotH - 10, '#181a29');
+    }
 
-    // Sculpted white rotary handle (center-right)
-    const crankR = mobile ? 18 : 11;
+    // Sculpted bow-tie wing handle
+    const crankR = mobile ? 17 : 10;
     const kx = x + Math.round(w * 0.62);
     const ky = deckY + (mobile ? 21 : 12);
     drawPixelCircle(ctx, kx, ky, crankR + 1, '#3b425c');
     drawPixelCircle(ctx, kx, ky, crankR, '#d7deed');
     drawPixelCircle(ctx, kx, ky, crankR - 2, '#f9fbff');
     drawBevelBox(ctx, kx - crankR + 3, ky - 3, crankR * 2 - 6, 6, '#ffffff', '#ffffff', '#9aa6bf', '#3f4763');
-    drawPixelCircle(ctx, kx, ky, 2, '#7d88a3');
+    drawPixelCircle(ctx, kx, ky, 3, t.accent);
 
-    // Arched dark dispense chute at bottom
+    // Recessed dark dispense chute at bottom
     const flapW = mobile ? w - 34 : w - 20;
     const flapH = mobile ? 28 : 14;
     const flapX = Math.round(x + (w - flapW) / 2);
     const flapY = y + h - flapH - 6;
-    drawBevelBox(ctx, flapX, flapY, flapW, flapH, '#25283b', '#8792ab', '#10121c', '#181a29');
+    drawBevelBox(ctx, flapX, flapY, flapW, flapH, '#1c1f2e', '#7c87a3', '#0e101a', '#181a29');
     fillPx(ctx, flapX + 3, flapY + 3, flapW - 6, Math.round(flapH * 0.4), 'rgba(220, 232, 255, 0.16)');
 
-    // Remaining stock badge / SOLD OUT sticker
+    // Remaining stock / SOLD OUT badge (crisp Hi-DPI text!)
     if (remaining === 0) {
-      drawBevelBox(ctx, boxX + 6, chamY + Math.round(chamH / 2) - 8, boxW - 12, 16, '#cc2944', '#ff8096', '#690f20');
-      drawPixelText(ctx, s.canvasSoldOut, Math.round(x + w / 2), chamY + Math.round(chamH / 2) - 6, {
-        size: 8,
+      drawBevelBox(ctx, boxX + 5, chamY + Math.round(chamH / 2) - 8, boxW - 10, 16, '#cc2944', '#ff8096', '#690f20');
+      labels.drawText(s.canvasSoldOut, x + w / 2, chamY + chamH / 2, {
+        size: mobile ? 8.5 : 7,
         color: '#ffffff',
         align: 'center',
+        baseline: 'middle',
         bold: true,
       });
     } else if (remaining <= 4) {
-      drawPixelText(ctx, `${s.canvasLowStock}${remaining}`, Math.round(x + w / 2), chamY + 3, {
-        size: 8,
+      labels.drawText(`${s.canvasLowStock}${remaining}`, x + w / 2, chamY + 7, {
+        size: 7.5,
         color: '#ffe45e',
         align: 'center',
+        baseline: 'middle',
         outline: '#1e1026',
         bold: true,
       });
@@ -682,14 +774,14 @@ export class StreetViewRenderer {
       drawPixelSparkle(ctx, x + w - 9, y + 9, 4, '#ffd84d');
     }
 
-    // Diegetic selection brackets when hovered / active
     if (hovered || (mobile && Math.abs(x + w / 2 - 135) < 42)) {
-      drawCornerBrackets(ctx, x - 3, y - 3, w + 6, h + 6, '#ffe45e', 8, 2);
+      drawCornerBrackets(ctx, x - 3, y - 3, w + dx + 5, h + 5, '#ffe45e', 8, 2);
     }
   }
 
   private drawStackedSoonColumn(
     ctx: CanvasRenderingContext2D,
+    labels: LabelLayer,
     st: StreetStation,
     floorY: number,
     hovered: boolean,
@@ -698,52 +790,59 @@ export class StreetViewRenderer {
   ): void {
     const { x, y, w, h } = st;
     const s = getStrings(state.locale);
+    const dx = mobile ? 9 : 7;
+    const dy = mobile ? 5 : 4;
 
-    // Caster plinth
     const plinthH = floorY - (y + h);
-    fillPx(ctx, x - 2, floorY - 2, w + 4, 4, 'rgba(18, 12, 34, 0.32)');
+    fillPx(ctx, x - 2, floorY - 2, w + dx + 4, 4, 'rgba(18, 12, 34, 0.30)');
+    fillQuad(ctx, x + w - 1, y + h, x + w + dx - 1, y + h - dy, x + w + dx - 1, floorY - 3 - dy, x + w - 1, floorY - 3, '#2b2e3d');
     drawBevelBox(ctx, x + 1, y + h, w - 2, plinthH - 3, '#454a5e', '#767d96', '#252836');
     fillPx(ctx, x + 5, floorY - 4, 6, 4, '#1b1d26');
     fillPx(ctx, x + w - 11, floorY - 4, 6, 4, '#1b1d26');
 
-    // Upper blank tier
+    // Upper blank tier with 3D extrusion
     const upperH = mobile ? 94 : 62;
     const upperY = y - upperH - 1;
+    fillQuad(ctx, x, upperY, x + w, upperY, x + w + dx, upperY - dy, x + dx, upperY - dy, '#ffffff');
+    strokeQuad(ctx, x, upperY, x + w, upperY, x + w + dx, upperY - dy, x + dx, upperY - dy, '#2b2d40');
+    fillQuad(ctx, x + w, upperY, x + w + dx, upperY - dy, x + w + dx, upperY + upperH - dy, x + w, upperY + upperH, '#b8c2d4');
+    strokeQuad(ctx, x + w, upperY, x + w + dx, upperY - dy, x + w + dx, upperY + upperH - dy, x + w, upperY + upperH, '#2b2d40');
     drawBevelBox(ctx, x, upperY, w, upperH, '#e9edf5', '#ffffff', '#b1bad0', '#2b2d40');
     drawBevelBox(ctx, x + 5, upperY + 5, w - 10, Math.round(upperH * 0.44), '#dfe5f0', '#ffffff', '#94a0b8', '#454d66');
 
-    // Eye-level expansion slot with authentic taped white paper "調整中" notice
+    // Lower eye-level expansion slot with 3D side panel
+    fillQuad(ctx, x + w, y, x + w + dx, y - dy, x + w + dx, y + h - dy, x + w, y + h, '#b8c2d4');
+    strokeQuad(ctx, x + w, y, x + w + dx, y - dy, x + w + dx, y + h - dy, x + w, y + h, '#2b2d40');
     drawBevelBox(ctx, x, y, w, h, '#eef1f7', '#ffffff', '#b1bad0', '#2b2d40');
     const paperY = y + 8;
     const paperH = mobile ? 78 : 48;
     drawBevelBox(ctx, x + 6, paperY, w - 12, paperH, '#fff9eb', '#ffffff', '#cfc4ab', '#695f4f');
-    // Masking tape strips at top corners
     fillPx(ctx, x + 10, paperY - 2, 12, 4, '#f0d88b');
     fillPx(ctx, x + w - 22, paperY - 2, 12, 4, '#f0d88b');
-    drawPixelText(ctx, s.canvasSoon, Math.round(x + w / 2), paperY + (mobile ? 20 : 12), {
-      size: mobile ? 14 : 11,
+    labels.drawText(s.canvasSoon, x + w / 2, paperY + (mobile ? 30 : 18), {
+      size: mobile ? 13 : 10.5,
       color: '#2b2330',
       align: 'center',
+      baseline: 'middle',
       bold: true,
     });
-    drawPixelText(ctx, s.canvasSoonSub, Math.round(x + w / 2), paperY + (mobile ? 44 : 30), {
-      size: mobile ? 10 : 8,
+    labels.drawText(s.canvasSoonSub, x + w / 2, paperY + (mobile ? 52 : 34), {
+      size: mobile ? 9 : 7.5,
       color: '#b83244',
       align: 'center',
+      baseline: 'middle',
       bold: true,
     });
     drawBevelBox(ctx, x + 12, y + h - (mobile ? 32 : 18), w - 24, mobile ? 20 : 12, '#35384a', '#686d85', '#191a24');
 
     if (hovered) {
-      drawCornerBrackets(ctx, x - 3, y - 3, w + 6, h + 6, '#ffe45e', 7, 2);
+      drawCornerBrackets(ctx, x - 3, y - 3, w + dx + 5, h + 5, '#ffe45e', 7, 2);
     }
   }
 
-  /**
-   * Authentic tall transparent cylindrical Japanese empty-capsule recycling station.
-   */
   private drawTransparentRecycleBin(
     ctx: CanvasRenderingContext2D,
+    labels: LabelLayer,
     st: StreetStation,
     hovered: boolean,
     mobile: boolean,
@@ -756,9 +855,7 @@ export class StreetViewRenderer {
     const s = getStrings(state.locale);
 
     fillPx(ctx, x - 2, st.y + h - 2, w + 4, 4, 'rgba(18, 12, 34, 0.36)');
-    // Metal base & top funnel cap
     drawBevelBox(ctx, x, y + h - 10, w, 10, '#3a8c62', '#6ee09d', '#1c4d34', '#172e22');
-    // Clear acrylic body showing colorful empty capsule halves stacked inside!
     drawBevelBox(ctx, x + 2, y + 18, w - 4, h - 28, '#cfe4f2', '#f2faff', '#8aa3b8', '#2c4252');
     const capsuleCols = ['#ff85a2', '#7cf0c7', '#ffd866', '#98b4ff', '#d4a3ff', '#ffb070'];
     const rows = mobile ? 8 : 6;
@@ -769,20 +866,19 @@ export class StreetViewRenderer {
         drawPixelCircle(ctx, x + cxOff + ((r % 2) * 3 - 1), cy, 3, col);
       }
     }
-    // Vertical glare strip on clear cylinder
     fillPx(ctx, x + 6, y + 22, 2, h - 36, 'rgba(255,255,255,0.48)');
 
-    // Top circular drop-lid funnel
     drawBevelBox(ctx, x, y, w, 20, '#3a8c62', '#7ff0af', '#1e5438', '#172e22');
     drawPixelCircle(ctx, x + Math.round(w / 2), y + 10, mobile ? 8 : 6, '#14261c');
 
-    // Front sticker label (localized CJK/Kana with generous padding)
     drawBevelBox(ctx, x + 2, y + 24, w - 4, mobile ? 20 : 16, '#fffdf5', '#ffffff', '#cad1d9', '#1e5438');
-    drawPixelText(ctx, s.canvasBin, Math.round(x + w / 2), y + (mobile ? 28 : 26), {
-      size: 8,
-      color: '#1b4f34',
+    labels.drawText(s.canvasBin, x + w / 2, y + (mobile ? 34 : 32), {
+      size: mobile ? 8.2 : 7.2,
+      color: '#18472e',
       align: 'center',
-      bold: false,
+      baseline: 'middle',
+      bold: true,
+      maxWidth: w - 8,
     });
 
     if (hovered) {

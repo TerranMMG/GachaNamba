@@ -13,6 +13,7 @@ import {
 } from './engine/capsulePhysics.ts';
 import type { DrumSimulation } from './engine/capsulePhysics.ts';
 import { CrankController } from './engine/crankInput.ts';
+import { LabelLayer } from './engine/labelLayer.ts';
 import { CollectionOverlayRenderer } from './game/collectionOverlay.ts';
 import type { ModalKind } from './game/collectionOverlay.ts';
 import { MachineViewRenderer } from './game/machineView.ts';
@@ -42,6 +43,7 @@ class GachaNambaApp {
   private root: HTMLElement;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private labels: LabelLayer;
   private canvasFrame: HTMLElement;
   private hudBar: HTMLElement;
   private dockBar: HTMLElement;
@@ -115,9 +117,13 @@ class GachaNambaApp {
     if (!ctx) throw new Error('Could not initialize Canvas 2D context.');
     this.ctx = ctx;
 
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.id = 'label-canvas';
+    this.labels = new LabelLayer(labelCanvas);
+
     const crtOverlay = document.createElement('div');
     crtOverlay.className = 'crt-overlay';
-    this.canvasFrame.append(this.canvas, crtOverlay);
+    this.canvasFrame.append(this.canvas, labelCanvas, crtOverlay);
     stageWrap.appendChild(this.canvasFrame);
 
     this.dockBar = document.createElement('footer');
@@ -142,9 +148,9 @@ class GachaNambaApp {
     this.root.append(shell, this.toastEl, this.revealEl, this.modalEl, this.attractEl);
 
     this.bindEvents();
-    this.resizeViewport();
     this.renderAttract();
     this.renderUI();
+    this.resizeViewport();
 
     this.lastFrameMs = performance.now();
     requestAnimationFrame(this.loop);
@@ -187,8 +193,9 @@ class GachaNambaApp {
   private resizeViewport = (): void => {
     const stage = this.canvasFrame.parentElement;
     if (!stage) return;
-    const availW = Math.max(240, stage.clientWidth - 12);
-    const availH = Math.max(240, stage.clientHeight - 12);
+    // Account for stage padding (12px) + .canvas-frame border (6px) so frame NEVER clips!
+    const availW = Math.max(240, stage.clientWidth - 20);
+    const availH = Math.max(240, stage.clientHeight - 20);
 
     const wasMobile = this.isMobile;
     this.isMobile = window.innerWidth <= 720 || availH > availW * 1.1;
@@ -205,7 +212,16 @@ class GachaNambaApp {
     const dispH = Math.floor(this.logicalH * scale);
     this.canvas.style.width = `${dispW}px`;
     this.canvas.style.height = `${dispH}px`;
+    this.canvasFrame.style.width = `${dispW + 6}px`;
+    this.canvasFrame.style.height = `${dispH + 6}px`;
     this.ctx.imageSmoothingEnabled = false;
+    this.labels.resize(
+      dispW,
+      dispH,
+      this.logicalW,
+      this.logicalH,
+      Math.min(window.devicePixelRatio || 1, 2.5),
+    );
 
     if (wasMobile !== this.isMobile) {
       this.streetRenderer.targetCameraX = this.isMobile
@@ -218,6 +234,10 @@ class GachaNambaApp {
 
   private bindEvents(): void {
     window.addEventListener('resize', this.resizeViewport);
+    if (typeof ResizeObserver !== 'undefined' && this.canvasFrame.parentElement) {
+      const ro = new ResizeObserver(() => this.resizeViewport());
+      ro.observe(this.canvasFrame.parentElement);
+    }
 
     this.canvas.addEventListener('pointerdown', (e) => {
       this.audio.unlock();
@@ -1207,12 +1227,14 @@ class GachaNambaApp {
     }
     this.shakeImpulse = 0;
 
-    // Update renderers & draw frame
+    // Update renderers & draw frame (chunky pixels + crisp Hi-DPI CJK/JP labels under CRT)
     this.ctx.imageSmoothingEnabled = false;
+    this.labels.clear();
     if (this.scene === 'street') {
       this.streetRenderer.update(dt, this.isMobile);
       this.streetRenderer.render(
         this.ctx,
+        this.labels,
         this.logicalW,
         this.logicalH,
         this.isMobile,
@@ -1227,6 +1249,7 @@ class GachaNambaApp {
       if (sim) {
         this.machineRenderer.render(
           this.ctx,
+          this.labels,
           this.logicalW,
           this.logicalH,
           this.isMobile,
