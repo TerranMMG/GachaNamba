@@ -9,7 +9,7 @@ import {
   getDecorPosterKey,
   getPosterImage,
 } from '../content/artAssets.ts';
-import { ERAS, WEATHERS } from '../content/eras.ts';
+import { WEATHERS } from '../content/eras.ts';
 import { MACHINES } from '../content/machines/index.ts';
 import type { MachineDefinition } from '../content/machines/schema.ts';
 import type { DrumSimulation } from '../engine/capsulePhysics.ts';
@@ -232,7 +232,6 @@ export class StreetViewRenderer {
     sims: Record<string, DrumSimulation>,
     timeSec: number,
   ): void {
-    const era = ERAS[state.era];
     const weather = WEATHERS[state.weather];
     const s = getStrings(state.locale);
     const bgImg = getArtImage(mobile ? 'shopBgMobile' : 'shopBgDesktop');
@@ -249,97 +248,91 @@ export class StreetViewRenderer {
     const fgEraWash = weather.fgWash;
     fillPx(ctx, 0, 0, width, height, weather.bgWash);
 
-    // ── 2. Overhead Indoor Store Signboard ────────────────────────────
-    const signW = mobile ? 264 : 268;
+    // ── 2. Sleek Warm-Retro 1992 Osaka Store Signboard ────────────────
+    const signW = mobile ? 248 : 244;
     const signX = Math.round((width - signW) / 2);
-    const signY = mobile ? 14 : 8;
-    const signH = mobile ? 52 : 42;
-    fillPx(ctx, signX + 20, 0, 3, signY, '#242230');
-    fillPx(ctx, signX + signW - 23, 0, 3, signY, '#242230');
+    const signY = mobile ? 10 : 6;
+    const signH = mobile ? 44 : 34;
+    fillPx(ctx, signX + 20, 0, 2, signY, '#2e3138');
+    fillPx(ctx, signX + signW - 22, 0, 2, signY, '#2e3138');
     if (weather.signGlowAlpha > 0) {
       ctx.save();
-      ctx.globalAlpha = weather.signGlowAlpha * 0.48;
-      fillPx(ctx, signX - 5, signY - 4, signW + 10, signH + 8, era.signBorder);
-      ctx.globalAlpha = weather.signGlowAlpha * 0.22;
-      fillPx(ctx, signX - 10, signY - 8, signW + 20, signH + 16, era.signBorder);
+      ctx.globalAlpha = weather.signGlowAlpha * 0.34;
+      fillPx(ctx, signX - 4, signY - 3, signW + 8, signH + 6, '#d8c28e');
       ctx.restore();
     }
-    drawBevelBox(ctx, signX, signY, signW, signH, era.signBg, era.signBorder, '#120b1f', '#0d0917');
-    labels.drawText(s.signShopTitle, width / 2, signY + (mobile ? 19 : 16), {
-      size: mobile ? 19 : 17,
-      color: era.signText,
+    drawBevelBox(ctx, signX, signY, signW, signH, '#212836', '#d8c28e', '#14171f', '#383f45');
+    labels.drawText(s.signShopTitle, width / 2, signY + (mobile ? 16 : 13), {
+      size: mobile ? 16 : 14.5,
+      color: '#f5e6c4',
       align: 'center',
       baseline: 'middle',
-      shadow: '#140b24',
+      shadow: '#12151c',
       bold: true,
     });
-    labels.drawText(`${era.yearRange} ${s.signEraSub[state.era]}`, width / 2, signY + (mobile ? 40 : 32), {
-      size: mobile ? 10 : 8.8,
-      color: era.signSub,
+    labels.drawText(`1992 ${s.signEraSub[state.era]}`, width / 2, signY + (mobile ? 34 : 26), {
+      size: mobile ? 9.2 : 8.2,
+      color: '#e0897c',
       align: 'center',
       baseline: 'middle',
       bold: true,
     });
 
-    // ── 2b. Diegetic In-Canvas Wallet Display (always clear in-game!) ──
+    // ── 2b. Compact Cohesive In-Canvas Wallet Ribbon ──────────────────
     if (!mobile) {
-      // Desktop top-left ceiling soffit plaque (x=8..174, y=8..50)
-      drawBevelBox(ctx, 8, 8, 166, 42, '#1b162c', '#d5c4a4', '#0e0b1a', '#383f45');
+      // Desktop top-left ceiling soffit ribbon (exact same height & top edge as signboard!)
+      drawBevelBox(ctx, 8, 6, 136, 34, '#21242b', '#b8a582', '#13151a', '#383f45');
       if (state.freePlay) {
-        drawPixelSparkle(ctx, 24, 29, 5, '#ffe45e');
-        labels.drawText(s.freePlayChip, 36, 29, {
-          size: 12.5,
-          color: '#ffe45e',
+        drawPixelSparkle(ctx, 22, 23, 4.5, '#ecc259');
+        labels.drawText(s.freePlayChip, 34, 23, {
+          size: 11,
+          color: '#ecc259',
           baseline: 'middle',
           bold: true,
-          maxWidth: 130,
+          maxWidth: 100,
         });
       } else {
-        drawPixelCoin(ctx, 21, 20, 5);
-        labels.drawText(s.hudCoinsLabel(state.coins100), 31, 20, {
+        drawPixelCoin(ctx, 20, 16, 4.5);
+        labels.drawText(`×${state.coins100}`, 29, 16, {
           size: 10.5,
-          color: state.coins100 === 0 ? '#ff7d7d' : '#ffe45e',
+          color: state.coins100 === 0 ? '#e87872' : '#ecc259',
           baseline: 'middle',
           bold: true,
-          maxWidth: 136,
         });
-        drawPixelBill(ctx, 13, 33, 16, 8);
-        labels.drawText(s.hudBillsLabel(state.bills1000), 33, 37, {
+        drawPixelBill(ctx, 13, 27, 15, 7);
+        labels.drawText(`×${state.bills1000}`, 32, 30, {
           size: 9.5,
-          color: '#9cf5e1',
+          color: '#8fd9bf',
           baseline: 'middle',
           bold: true,
-          maxWidth: 134,
         });
       }
     } else {
-      // Mobile compact bar cleanly beneath signboard (y=72..98, well above upper domes!)
-      drawBevelBox(ctx, 48, 72, 264, 26, '#1b162c', '#d5c4a4', '#0e0b1a', '#383f45');
+      // Mobile sleek ribbon cleanly tucked beneath signboard (y=58..80)
+      drawBevelBox(ctx, 64, 58, 232, 22, '#21242b', '#b8a582', '#13151a', '#383f45');
       if (state.freePlay) {
-        drawPixelSparkle(ctx, 128, 85, 4, '#ffe45e');
-        labels.drawText(s.freePlayChip, width / 2 + 8, 85, {
-          size: 11,
-          color: '#ffe45e',
+        drawPixelSparkle(ctx, 138, 69, 4, '#ecc259');
+        labels.drawText(s.freePlayChip, width / 2 + 8, 69, {
+          size: 10.2,
+          color: '#ecc259',
           align: 'center',
           baseline: 'middle',
           bold: true,
         });
       } else {
-        drawPixelCoin(ctx, 68, 85, 5);
-        labels.drawText(s.hudCoinsLabel(state.coins100), 79, 85, {
-          size: 10.2,
-          color: state.coins100 === 0 ? '#ff7d7d' : '#ffe45e',
+        drawPixelCoin(ctx, 90, 69, 4.5);
+        labels.drawText(`×${state.coins100}`, 100, 69, {
+          size: 10.5,
+          color: state.coins100 === 0 ? '#e87872' : '#ecc259',
           baseline: 'middle',
           bold: true,
-          maxWidth: 106,
         });
-        drawPixelBill(ctx, 193, 81, 16, 8);
-        labels.drawText(s.hudBillsLabel(state.bills1000), 214, 85, {
-          size: 9.6,
-          color: '#9cf5e1',
+        drawPixelBill(ctx, 192, 65, 16, 8);
+        labels.drawText(`×${state.bills1000}`, 213, 69, {
+          size: 10,
+          color: '#8fd9bf',
           baseline: 'middle',
           bold: true,
-          maxWidth: 92,
         });
       }
     }
@@ -681,6 +674,7 @@ export class StreetViewRenderer {
         border: '#2c2e38',
         padX: 2.5,
         padY: 0.7,
+        minWidth: isMobileSize ? 52 : 34,
       });
 
       // Keep store view clean: show ONLY physical sold-out plate when empty (no stock numbers!)
@@ -751,9 +745,9 @@ export class StreetViewRenderer {
     if (hasBills) {
       drawPixelAscii(ctx, `¥${state.bills1000}000`, Math.round(fx), Math.round(y + h * CHANGER_ANCHORS.ledY), blink ? '#6dff9b' : '#2fb85e', 1, 'center');
     } else {
-      labels.drawText(s.canvasTopUp, fx, y + h * CHANGER_ANCHORS.ledY + 1, {
+      labels.drawText(s.canvasNoBills, fx, y + h * CHANGER_ANCHORS.ledY + 1, {
         size: mobile ? 7.8 : 5.2,
-        color: blink ? '#ffe866' : '#ff9c47',
+        color: '#e8a27c',
         align: 'center',
         baseline: 'middle',
         bold: true,
@@ -767,10 +761,7 @@ export class StreetViewRenderer {
     }
 
     if (hovered) {
-      drawCornerBrackets(ctx, x - 2, y - 2, w + 4, h + 4, '#ffe45e', 7, 2);
-    }
-    if (!hasBills && blink) {
-      drawPixelSparkle(ctx, x + w - 5, y + 6, 4, '#ffe45e');
+      drawCornerBrackets(ctx, x - 2, y - 2, w + 4, h + 4, '#ecc259', 7, 2);
     }
   }
 

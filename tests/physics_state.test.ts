@@ -68,7 +68,10 @@ test('economy, pull outcome, cashback, refill, and save roundtrip work cleanly',
   assert.equal(afterExchange.coins100, 15);
   state = afterExchange;
 
-  state = topUpBills(state, 3);
+  state = topUpBills(state);
+  assert.equal(state.bills1000, 2);
+
+  state = topUpBills(state, 2);
   assert.equal(state.bills1000, 4);
 
   const afterCoin = insertOneCoin(state);

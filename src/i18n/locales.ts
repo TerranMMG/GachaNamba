@@ -35,8 +35,11 @@ export interface UiStrings {
   changerTitle: string;
   changerHint: string;
   exchangeBtn: string;
+  exchangeShortBtn: string;
   topUpBtn: string;
+  topUpShortBtn: string;
   topUpToast: string;
+  needBillsForExchangeToast: string;
   exchangeToast: string;
   emptyBinLabel: string;
   emptyBinToast: string;
@@ -107,6 +110,7 @@ export interface UiStrings {
   canvasChanger: string;
   canvasChangerSub: string;
   canvasTopUp: string;
+  canvasNoBills: string;
   canvasBin: string;
   canvasSoon: string;
   canvasSoonSub: string;
@@ -141,7 +145,7 @@ const ZH_TW: UiStrings = {
   appEraLine: '1982–1999 · 大阪難波日本橋',
   appSubtitle: '日本橋電氣街 扭蛋專門店模擬器',
   pressStart: '點擊入店',
-  pressStartHint: '零課金・真物理蛋倉・電腦＆手機雙端對應',
+  pressStartHint: '零課金 · 真物理蛋倉 · 日繁雙語',
   tabStreet: '店內',
   tabBooklet: '蛋紙圖鑑',
   tabShelf: '展示棚',
@@ -169,8 +173,11 @@ const ZH_TW: UiStrings = {
   changerTitle: '両替機（換幣機）',
   changerHint: '¥1000 紙鈔 → 嘩啦啦 10 枚 ¥100 硬幣',
   exchangeBtn: '換幣 ¥1000→10枚',
-  topUpBtn: '零用錢補充 +¥3000',
-  topUpToast: '領到零用錢 +¥3,000！',
+  exchangeShortBtn: '換幣 ¥1000',
+  topUpBtn: '領零用錢 +¥1000',
+  topUpShortBtn: '領 +¥1000',
+  topUpToast: '領到零用錢 +¥1,000！',
+  needBillsForExchangeToast: '沒有 ¥1000 紙鈔！請點「領零用錢」補充',
   exchangeToast: '換到 10 枚 ¥100 硬幣！',
   emptyBinLabel: '空蛋殼回收箱',
   emptyBinToast: '喀啦喀啦！空蛋殼已投進回收箱',
@@ -202,8 +209,8 @@ const ZH_TW: UiStrings = {
   tapToUnjamBtn: '輕拍機身！',
   needCoinsHint: '硬幣不足！請先換幣或開啟無限投幣',
   goChangerBtn: '去両替機',
-  openFlapBtn: '推開擋板取蛋！',
-  popCapsuleBtn: '點擊掰開蛋殼！',
+  openFlapBtn: '擋板取蛋！',
+  popCapsuleBtn: '點擊掰開蛋殼',
   droppingHint: '扭蛋滾落中…',
   pendingResumeHint: '取出口還有 1 顆未拆封的扭蛋喔！',
   pullAgainBtn: '再扭一次！',
@@ -256,6 +263,7 @@ const ZH_TW: UiStrings = {
   canvasChanger: '両替機',
   canvasChangerSub: '千円→百円',
   canvasTopUp: '領零用錢',
+  canvasNoBills: '請補鈔',
   canvasBin: '空殼回收',
   canvasSoon: '調整中',
   canvasSoonSub: '近日入荷',
@@ -289,10 +297,10 @@ const JA: UiStrings = {
   appTitle: 'ガチャ難波 82-99',
   appEraLine: '1982–1999 · 大阪難波日本橋',
   appSubtitle: 'でんでんタウン ガチャ専門店シミュレーター',
-  pressStart: 'タップして入店',
-  pressStartHint: '完全無料・物理ドラム再現・PC＆スマホ対応',
+  pressStart: '入店する',
+  pressStartHint: '完全無料 · 物理ドラム · 日繁切替',
   tabStreet: '店内',
-  tabBooklet: 'ミニブック',
+  tabBooklet: 'ミニ図鑑',
   tabShelf: 'マイ棚',
   settings: '設定',
   freePlay: 'フリープレイ',
@@ -318,8 +326,11 @@ const JA: UiStrings = {
   changerTitle: '両替機',
   changerHint: '¥1000 紙幣 → ¥100 硬貨 10枚に両替',
   exchangeBtn: '両替 ¥1000→10枚',
-  topUpBtn: 'お小遣い補充 +¥3000',
-  topUpToast: 'お小遣い +¥3,000 を受け取った！',
+  exchangeShortBtn: '両替 ¥1000',
+  topUpBtn: 'お小遣い +¥1000',
+  topUpShortBtn: '補充 +¥1000',
+  topUpToast: 'お小遣い +¥1,000 を受け取った！',
+  needBillsForExchangeToast: '千円札がありません！「お小遣い」で補充してね',
   exchangeToast: '¥100 硬貨が 10枚 ジャラジャラ！',
   emptyBinLabel: '空カプセル回収BOX',
   emptyBinToast: 'カラカラッ！空カプセルを回収箱へ投入',
@@ -345,14 +356,14 @@ const JA: UiStrings = {
   walletNeedCoinsShort: 'コイン不足',
   walletQuickExchange: 'すぐ両替',
   crankHint: '時計回りにハンドルを回そう（ドラッグ / ホイール / 長押し）',
-  holdToTurnBtn: '長押しで回す',
+  holdToTurnBtn: '長押し回転',
   jamAlert: '少し引っかかった！本体を軽くトントンしよう',
   jamClearedToast: 'カチッ！引っかかり解消',
   tapToUnjamBtn: '軽くトントン！',
   needCoinsHint: 'コイン不足！両替するかフリープレイを入にしてね',
   goChangerBtn: '両替機へ',
-  openFlapBtn: 'フタを押して取り出す！',
-  popCapsuleBtn: 'タップでパカッと開封！',
+  openFlapBtn: '取り出す！',
+  popCapsuleBtn: 'タップで開封',
   droppingHint: 'カプセル落下中…',
   pendingResumeHint: '取出口に未開封カプセルが残っています！',
   pullAgainBtn: 'もう一回！',
@@ -395,16 +406,17 @@ const JA: UiStrings = {
   stationChanger: '両替機',
   stationSoon: '調整中',
   noOwnedForShelf: 'まだアイテムがありません。ガチャを回そう！',
-  stepLabels: ['① コイン', '② 回す', '③ 取出', '④ 開封'],
+  stepLabels: ['① 投入', '② 回す', '③ 取出', '④ 開封'],
   shopHoverHint: 'マシンを選んでアップで遊べます（右端に回収箱）',
   shopEnterBtn: (code, price) => `${code} で遊ぶ（¥${price}）`,
   signShopTitle: 'ガチャ難波',
   signEraSub: {
-    '1992': '黄金でんでんタウン',
+    '1992': '黄金電気街',
   },
   canvasChanger: '両替機',
   canvasChangerSub: '千円→百円',
   canvasTopUp: 'お小遣い',
+  canvasNoBills: '札不足',
   canvasBin: '空カプセル',
   canvasSoon: '調整中',
   canvasSoonSub: '近日入荷',

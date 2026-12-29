@@ -716,11 +716,12 @@ export class MachineViewRenderer {
       if (phase === 'dispensed') {
         labels.drawBadge(s.canvasTake, chuteCx, chuteCy - chuteR - 9, {
           size: mobile ? 10.5 : 8.5,
-          color: '#2c2e38',
-          bg: '#f0d864',
+          color: '#211608',
+          bg: '#ecc259',
           border: '#2c2e38',
           padX: 5,
           padY: 1.5,
+          minWidth: mobile ? 56 : 44,
         });
       }
     } else {
@@ -762,51 +763,51 @@ export class MachineViewRenderer {
       const wy = 6;
       const ww = 328;
       const wh = 24;
-      drawBevelBox(ctx, wx, wy, ww, wh, '#120e24', '#59668f', '#06040d', '#383f45');
+      drawBevelBox(ctx, wx, wy, ww, wh, '#21242b', '#b8a582', '#13151a', '#383f45');
       if (state.freePlay) {
-        drawPixelSparkle(ctx, wx + 16, wy + 12, 4, '#ffe45e');
+        drawPixelSparkle(ctx, wx + 16, wy + 12, 4, '#ecc259');
         labels.drawText(s.freePlayChip, wx + 26, wy + 12, {
           size: 10,
-          color: '#ffe45e',
+          color: '#ecc259',
           baseline: 'middle',
           bold: true,
         });
       } else {
         drawPixelCoin(ctx, wx + 14, wy + 12, 5);
-        labels.drawText(s.hudCoinsLabel(state.coins100), wx + 24, wy + 12, {
-          size: 10,
-          color: state.coins100 === 0 ? '#ff7d7d' : '#ffe45e',
+        labels.drawText(`×${state.coins100}`, wx + 24, wy + 12, {
+          size: 10.5,
+          color: state.coins100 === 0 ? '#e87872' : '#ecc259',
           baseline: 'middle',
           bold: true,
-          maxWidth: 112,
         });
-        drawPixelBill(ctx, wx + 132, wy + 8, 16, 8);
-        labels.drawText(`×${state.bills1000}`, wx + 152, wy + 12, {
-          size: 9.5,
-          color: '#9cf5e1',
+        drawPixelBill(ctx, wx + 76, wy + 8, 16, 8);
+        labels.drawText(`×${state.bills1000}`, wx + 96, wy + 12, {
+          size: 10,
+          color: '#8fd9bf',
           baseline: 'middle',
           bold: true,
         });
       }
       if (coinsInsertedYen > 0) {
-        labels.drawBadge(s.walletInsertedLabel(paidCoins, totalCoinsNeeded), wx + ww - 46, wy + 12, {
+        labels.drawBadge(s.walletInsertedLabel(paidCoins, totalCoinsNeeded), wx + ww - 48, wy + 12, {
           size: 8.8,
-          color: '#0e1d17',
-          bg: '#6df5b0',
-          border: '#194a36',
+          color: '#102621',
+          bg: '#68c9a8',
+          border: '#234a3d',
           padX: 4,
           padY: 1,
+          minWidth: 66,
         });
       } else if (!state.freePlay && state.coins100 === 0) {
-        const bx = wx + ww - 72;
+        const bx = wx + ww - 76;
         const by = wy + 3;
-        const bw = 68;
+        const bw = 72;
         const bh = 18;
         this.hitAreas.quickExchangeBtn = { x: bx, y: by, w: bw, h: bh };
-        drawBevelBox(ctx, bx, by, bw, bh, '#d99b26', '#fff08a', '#8c5a09', '#2b1d07');
-        labels.drawText(s.walletQuickExchange, bx + bw / 2, by + bh / 2, {
-          size: 9,
-          color: '#1f1205',
+        drawBevelBox(ctx, bx, by, bw, bh, state.bills1000 > 0 ? '#328c6e' : '#574e3d', '#d8c28e', '#1c2420', '#2b2418');
+        labels.drawText(state.bills1000 > 0 ? s.walletQuickExchange : s.topUpShortBtn, bx + bw / 2, by + bh / 2, {
+          size: 8.8,
+          color: '#f5efe0',
           align: 'center',
           baseline: 'middle',
           bold: true,
@@ -960,23 +961,23 @@ export class MachineViewRenderer {
     const total = getMachineDrumTotal(machine);
     const progress = getMachineProgress(state, machine);
 
-    drawBevelBox(ctx, px, py, pw, ph, t.dpBgTop, t.dpBorder, '#120b24', '#0b0717');
-    drawDitherRect(ctx, px + 4, py + 4, pw - 8, ph - 8, t.dpBgTop, t.dpBgBottom, 2);
+    drawBevelBox(ctx, px, py, pw, ph, '#262a34', '#c9b68c', '#14171d', '#1c1f26');
+    drawDitherRect(ctx, px + 4, py + 4, pw - 8, ph - 8, '#202634', '#171c28', 2);
 
     labels.drawText(`${machine.code} ${s.canvasLineupTitle}`, px + 16, py + 12, {
-      size: 14.5,
-      color: '#ffe45e',
-      shadow: '#120b24',
+      size: 14,
+      color: '#ecc259',
+      shadow: '#12151c',
       bold: true,
       maxWidth: 210,
     });
-    drawPixelAscii(ctx, `¥${machine.priceYen}`, px + pw - 16, py + 16, '#47f0ff', 2, 'right', '#120b24');
+    drawPixelAscii(ctx, `¥${machine.priceYen}`, px + pw - 16, py + 16, '#8fd9bf', 2, 'right', '#12151c');
     labels.drawText(pickLocaleText(machine.title, state.locale), px + 16, py + 34, {
       size: 11,
-      color: '#f2f7ff',
+      color: '#f3ede0',
       maxWidth: pw - 32,
     });
-    fillPx(ctx, px + 14, py + 56, pw - 28, 2, t.dpBorder);
+    fillPx(ctx, px + 14, py + 56, pw - 28, 2, '#b8a582');
 
     const cols = 4;
     const cellW = 70;
@@ -1019,51 +1020,51 @@ export class MachineViewRenderer {
     const walletH = 34;
     const totalNeeded = Math.max(1, Math.round(machine.priceYen / 100));
     const paidCoins = Math.round(coinsInsertedYen / 100);
-    drawBevelBox(ctx, px + 14, walletY, pw - 28, walletH, '#120e24', '#59668f', '#06040d');
+    drawBevelBox(ctx, px + 14, walletY, pw - 28, walletH, '#191c24', '#70685a', '#0f1117');
     if (state.freePlay) {
-      drawPixelSparkle(ctx, px + 30, walletY + walletH / 2, 4.5, '#ffe45e');
+      drawPixelSparkle(ctx, px + 30, walletY + walletH / 2, 4.5, '#ecc259');
       labels.drawText(s.freePlayChip, px + 42, walletY + walletH / 2, {
         size: 11.5,
-        color: '#ffe45e',
+        color: '#ecc259',
         baseline: 'middle',
         bold: true,
       });
     } else {
       drawPixelCoin(ctx, px + 29, walletY + walletH / 2, 5.5);
-      labels.drawText(s.hudCoinsLabel(state.coins100), px + 40, walletY + walletH / 2, {
-        size: 11,
-        color: state.coins100 === 0 ? '#ff7d7d' : '#ffe45e',
+      labels.drawText(`×${state.coins100}`, px + 40, walletY + walletH / 2, {
+        size: 12,
+        color: state.coins100 === 0 ? '#e87872' : '#ecc259',
         baseline: 'middle',
         bold: true,
-        maxWidth: 118,
       });
-      drawPixelBill(ctx, px + 148, walletY + walletH / 2 - 4, 16, 8);
-      labels.drawText(`×${state.bills1000}`, px + 168, walletY + walletH / 2, {
-        size: 10.5,
-        color: '#9cf5e1',
+      drawPixelBill(ctx, px + 96, walletY + walletH / 2 - 4, 16, 8);
+      labels.drawText(`×${state.bills1000}`, px + 116, walletY + walletH / 2, {
+        size: 11,
+        color: '#8fd9bf',
         baseline: 'middle',
         bold: true,
       });
     }
     if (coinsInsertedYen > 0) {
-      labels.drawBadge(s.walletInsertedLabel(paidCoins, totalNeeded), px + pw - 56, walletY + walletH / 2, {
+      labels.drawBadge(s.walletInsertedLabel(paidCoins, totalNeeded), px + pw - 58, walletY + walletH / 2, {
         size: 9.2,
-        color: '#0e1d17',
-        bg: '#6df5b0',
-        border: '#194a36',
+        color: '#102621',
+        bg: '#68c9a8',
+        border: '#234a3d',
         padX: 5,
         padY: 1.5,
+        minWidth: 70,
       });
     } else if (!state.freePlay && state.coins100 === 0) {
-      const bx = px + pw - 86;
+      const bx = px + pw - 90;
       const by = walletY + 6;
-      const bw = 66;
+      const bw = 70;
       const bh = 22;
       this.hitAreas.quickExchangeBtn = { x: bx, y: by, w: bw, h: bh };
-      drawBevelBox(ctx, bx, by, bw, bh, '#d99b26', '#fff08a', '#8c5a09', '#2b1d07');
-      labels.drawText(s.walletQuickExchange, bx + bw / 2, by + bh / 2, {
-        size: 9.8,
-        color: '#1f1205',
+      drawBevelBox(ctx, bx, by, bw, bh, state.bills1000 > 0 ? '#328c6e' : '#574e3d', '#d8c28e', '#1c2420', '#2b2418');
+      labels.drawText(state.bills1000 > 0 ? s.walletQuickExchange : s.topUpShortBtn, bx + bw / 2, by + bh / 2, {
+        size: 9.5,
+        color: '#f5efe0',
         align: 'center',
         baseline: 'middle',
         bold: true,
@@ -1071,10 +1072,10 @@ export class MachineViewRenderer {
     }
 
     const barY = py + ph - 46;
-    drawBevelBox(ctx, px + 14, barY, pw - 28, 32, '#100c22', '#4d5a80', '#06040d');
+    drawBevelBox(ctx, px + 14, barY, pw - 28, 32, '#191c24', '#70685a', '#0f1117');
     labels.drawText(`${s.canvasStockWord} ${sim.capsules.length}/${total}`, px + 24, barY + 16, {
       size: 11.5,
-      color: '#7cf7e4',
+      color: '#8fd9bf',
       baseline: 'middle',
       bold: true,
     });
@@ -1084,7 +1085,7 @@ export class MachineViewRenderer {
       barY + 16,
       {
         size: 11.5,
-        color: progress.complete ? '#ffd84d' : '#ffe45e',
+        color: progress.complete ? '#ecc259' : '#f3ede0',
         align: 'right',
         baseline: 'middle',
         bold: true,

@@ -14,8 +14,11 @@ export class AudioEngine {
   private humGain: GainNode | null = null;
   private rainSource: AudioBufferSourceNode | null = null;
   private rainGain: GainNode | null = null;
-  private bgmTimer: number | null = null;
+  private schedulerTimer: number | null = null;
+  private nextNoteTime = 0;
   private bgmStep = 0;
+  private lastHumLevel = -1;
+  private lastRainLevel = -1;
 
   sfxEnabled = true;
   bgmEnabled = true;
@@ -38,28 +41,32 @@ export class AudioEngine {
       void this.ctx.resume();
     }
     this.syncAmbience();
-    this.syncBgmLoop();
+    this.ensureBgmRunning();
   }
 
   setPreferences(sfxEnabled: boolean, bgmEnabled: boolean, era: EraId, weather: WeatherId): void {
-    const eraChanged = this.era !== era;
+    const bgmToggled = this.bgmEnabled !== bgmEnabled;
+    const weatherChanged = this.weather !== weather;
     this.sfxEnabled = sfxEnabled;
     this.bgmEnabled = bgmEnabled;
     this.era = era;
     this.weather = weather;
-    this.syncAmbience();
-    if (eraChanged || !bgmEnabled) {
-      this.syncBgmLoop();
-    } else if (this.ctx && bgmEnabled && this.bgmTimer === null) {
-      this.syncBgmLoop();
+    if (bgmToggled || weatherChanged) {
+      this.syncAmbience();
+    }
+    if (bgmToggled) {
+      if (bgmEnabled) {
+        this.ensureBgmRunning();
+      } else {
+        this.stopBgmScheduler();
+      }
+    } else if (bgmEnabled && this.ctx && this.schedulerTimer === null) {
+      this.ensureBgmRunning();
     }
   }
 
   dispose(): void {
-    if (this.bgmTimer !== null) {
-      window.clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
-    }
+    this.stopBgmScheduler();
     try {
       this.humOsc?.stop();
       this.rainSource?.stop();
@@ -68,6 +75,13 @@ export class AudioEngine {
       // ignore close errors on disposed context
     }
     this.ctx = null;
+  }
+
+  private stopBgmScheduler(): void {
+    if (this.schedulerTimer !== null) {
+      window.clearInterval(this.schedulerTimer);
+      this.schedulerTimer = null;
+    }
   }
 
   private buildNoiseBuffer(): void {
@@ -116,69 +130,69 @@ export class AudioEngine {
 
   private syncAmbience(): void {
     if (!this.ctx || !this.humGain || !this.rainGain) return;
-    const now = this.ctx.currentTime;
     const humLevel = this.bgmEnabled ? (this.weather === 'midnight' ? 0.020 : 0.015) : 0;
     const rainLevel = this.bgmEnabled && WEATHERS[this.weather].rain ? 0.055 : 0;
-    this.humGain.gain.setTargetAtTime(humLevel, now, 0.2);
-    this.rainGain.gain.setTargetAtTime(rainLevel, now, 0.25);
-  }
-
-  private syncBgmLoop(): void {
-    if (this.bgmTimer !== null) {
-      window.clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
+    if (humLevel === this.lastHumLevel && rainLevel === this.lastRainLevel) {
+      return;
     }
-    if (!this.ctx || !this.bgmEnabled) return;
-
-    const palette = ERAS[this.era];
-    const stepMs = Math.round((60 / palette.bgmBpm / 2) * 1000);
-    this.bgmTimer = window.setInterval(() => {
-      if (!this.ctx || !this.bgmEnabled || this.ctx.state !== 'running') return;
-      this.triggerBgmStep();
-    }, stepMs);
+    const now = this.ctx.currentTime;
+    if (humLevel !== this.lastHumLevel) {
+      this.lastHumLevel = humLevel;
+      this.humGain.gain.setTargetAtTime(humLevel, now, 0.2);
+    }
+    if (rainLevel !== this.lastRainLevel) {
+      this.lastRainLevel = rainLevel;
+      this.rainGain.gain.setTargetAtTime(rainLevel, now, 0.25);
+    }
   }
 
-  private triggerBgmStep(): void {
-    const mode = ERAS[this.era].synthMode;
+  private ensureBgmRunning(): void {
+    if (!this.ctx || !this.bgmEnabled) {
+      this.stopBgmScheduler();
+      return;
+    }
+    // Never interrupt or reset an already-running scheduler!
+    if (this.schedulerTimer !== null) {
+      return;
+    }
+    this.nextNoteTime = this.ctx.currentTime + 0.05;
+    this.schedulerTimer = window.setInterval(() => {
+      if (!this.ctx || !this.bgmEnabled || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+      // If tab was backgrounded, jump forward cleanly without firing a queued note burst
+      if (this.nextNoteTime < now - 0.25) {
+        this.nextNoteTime = now + 0.03;
+      }
+      const stepSec = 60 / ERAS[this.era].bgmBpm / 2;
+      while (this.nextNoteTime < now + 0.14) {
+        this.triggerBgmStep(this.nextNoteTime);
+        this.nextNoteTime += stepSec;
+      }
+    }, 40);
+  }
+
+  private triggerBgmStep(t0: number): void {
     const s = this.bgmStep % 16;
     this.bgmStep += 1;
 
-    if (mode === 'psg') {
-      // 1985 Showa playful 8-bit alley tune (C major pentatonic)
-      const lead = [523, 0, 659, 784, 659, 0, 587, 523, 440, 0, 523, 587, 659, 0, 523, 0];
-      const bass = [131, 0, 196, 0, 131, 0, 196, 0, 110, 0, 165, 0, 147, 0, 196, 0];
-      if (lead[s]) this.tone(lead[s], 'square', 0.11, 0.045);
-      if (bass[s]) this.tone(bass[s], 'triangle', 0.16, 0.065);
-    } else if (mode === 'fm') {
-      // 1992 Golden Bubble arcade groove
-      const bass = [147, 0, 147, 175, 196, 0, 165, 0, 131, 0, 131, 147, 165, 0, 196, 0];
-      const lead = [587, 0, 698, 0, 784, 698, 659, 0, 523, 0, 587, 659, 784, 0, 880, 0];
-      if (bass[s]) this.tone(bass[s], 'sawtooth', 0.13, 0.036, 900);
-      if (lead[s]) this.tone(lead[s], 'triangle', 0.14, 0.055);
-      if (s % 4 === 2) this.noiseBurst(0.035, 4200, 0.025);
-    } else {
-      // 1998 Century-End mellow Lo-Fi electric piano chords
-      if (s === 0) {
-        [262, 330, 392, 494].forEach((f) => this.tone(f, 'sine', 0.9, 0.026));
-      } else if (s === 8) {
-        [220, 262, 330, 392].forEach((f) => this.tone(f, 'sine', 0.9, 0.024));
-      }
-      if (s % 4 === 0) this.tone(110, 'triangle', 0.25, 0.04);
-      if (s === 4 || s === 12) this.noiseBurst(0.05, 1200, 0.02);
-    }
+    // 1992 Golden Bubble FM arcade groove scheduled sample-accurately on Web Audio clock
+    const bass = [147, 0, 147, 175, 196, 0, 165, 0, 131, 0, 131, 147, 165, 0, 196, 0];
+    const lead = [587, 0, 698, 0, 784, 698, 659, 0, 523, 0, 587, 659, 784, 0, 880, 0];
+    if (bass[s]) this.toneAt(t0, bass[s], 'sawtooth', 0.13, 0.036, 900);
+    if (lead[s]) this.toneAt(t0, lead[s], 'triangle', 0.14, 0.055);
+    if (s % 4 === 2) this.noiseBurstAt(t0, 0.035, 4200, 0.025);
   }
 
-  private tone(
+  private toneAt(
+    t0: number,
     freq: number,
     type: OscillatorType,
     duration: number,
     gainPeak: number,
     filterHz?: number,
     endFreq?: number,
-    delay = 0,
   ): void {
     if (!this.ctx || !this.masterGain) return;
-    const t0 = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t0);
@@ -205,9 +219,21 @@ export class AudioEngine {
     osc.stop(t0 + duration + 0.02);
   }
 
-  private noiseBurst(duration: number, bandHz: number, gainPeak: number, delay = 0): void {
+  private tone(
+    freq: number,
+    type: OscillatorType,
+    duration: number,
+    gainPeak: number,
+    filterHz?: number,
+    endFreq?: number,
+    delay = 0,
+  ): void {
+    if (!this.ctx) return;
+    this.toneAt(this.ctx.currentTime + delay, freq, type, duration, gainPeak, filterHz, endFreq);
+  }
+
+  private noiseBurstAt(t0: number, duration: number, bandHz: number, gainPeak: number): void {
     if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
-    const t0 = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
 
@@ -225,6 +251,11 @@ export class AudioEngine {
     gain.connect(this.masterGain);
     src.start(t0);
     src.stop(t0 + duration + 0.02);
+  }
+
+  private noiseBurst(duration: number, bandHz: number, gainPeak: number, delay = 0): void {
+    if (!this.ctx) return;
+    this.noiseBurstAt(this.ctx.currentTime + delay, duration, bandHz, gainPeak);
   }
 
   playUiTick(): void {

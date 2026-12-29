@@ -153,7 +153,7 @@ export function exchangeBillForCoins(state: GameState): GameState | null {
   };
 }
 
-export function topUpBills(state: GameState, billCount = 3): GameState {
+export function topUpBills(state: GameState, billCount = 1): GameState {
   return {
     ...state,
     bills1000: Math.min(99, state.bills1000 + Math.max(1, billCount)),

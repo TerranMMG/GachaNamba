@@ -130,6 +130,7 @@ export class LabelLayer {
       border?: string;
       padX?: number;
       padY?: number;
+      minWidth?: number;
       bold?: boolean;
       maxWidth?: number;
     },
@@ -145,7 +146,8 @@ export class LabelLayer {
     const rawW = ctx.measureText(text).width;
     const maxW = options.maxWidth ? options.maxWidth * this.scaleX - padX * 2 : rawW;
     const textW = Math.min(rawW, maxW);
-    const boxW = textW + padX * 2;
+    const minBoxW = (options.minWidth ?? 0) * this.scaleX;
+    const boxW = Math.max(minBoxW, textW + padX * 2);
     const boxH = fontPx + padY * 2;
     const bx = Math.round(cx * this.scaleX - boxW / 2);
     const by = Math.round(cy * this.scaleY - boxH / 2);

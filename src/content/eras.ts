@@ -94,7 +94,7 @@ export const WEATHERS: Record<WeatherId, WeatherPreset> = {
   },
   afternoon: {
     id: 'afternoon',
-    label: { zhTW: '晴朗午後', ja: '晴れの午後' },
+    label: { zhTW: '晴朗午後', ja: '晴天午後' },
     skyTop: '#5ca9e6',
     skyBottom: '#bce8ff',
     ambientAlpha: 0.08,
@@ -110,7 +110,7 @@ export const WEATHERS: Record<WeatherId, WeatherPreset> = {
   },
   sunset: {
     id: 'sunset',
-    label: { zhTW: '黃昏夕陽', ja: '夕暮れ' },
+    label: { zhTW: '黃昏夕陽', ja: '夕暮れ時' },
     skyTop: '#6b2a6b',
     skyBottom: '#ff8a4c',
     ambientAlpha: 0.17,
@@ -126,7 +126,7 @@ export const WEATHERS: Record<WeatherId, WeatherPreset> = {
   },
   dusk_neon: {
     id: 'dusk_neon',
-    label: { zhTW: '初夜霓虹', ja: '宵のネオン' },
+    label: { zhTW: '初夜霓虹', ja: '宵ネオン' },
     skyTop: '#2e164f',
     skyBottom: '#9e3882',
     ambientAlpha: 0.18,
@@ -143,7 +143,7 @@ export const WEATHERS: Record<WeatherId, WeatherPreset> = {
   },
   rain_night: {
     id: 'rain_night',
-    label: { zhTW: '霓虹雨夜', ja: '雨の夜' },
+    label: { zhTW: '霓虹雨夜', ja: '雨の夜道' },
     skyTop: '#0e1028',
     skyBottom: '#232052',
     ambientAlpha: 0.24,
@@ -160,7 +160,7 @@ export const WEATHERS: Record<WeatherId, WeatherPreset> = {
   },
   midnight: {
     id: 'midnight',
-    label: { zhTW: '深夜關店前', ja: '深夜・閉店前' },
+    label: { zhTW: '深夜打烊', ja: '閉店間際' },
     skyTop: '#060c1f',
     skyBottom: '#132642',
     ambientAlpha: 0.32,

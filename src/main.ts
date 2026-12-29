@@ -384,7 +384,8 @@ class GachaNambaApp {
   private onMachinePointerDown(e: PointerEvent, lx: number, ly: number): void {
     const ha = this.machineRenderer.hitAreas;
     if (ha.quickExchangeBtn.w > 0 && this.inRect(lx, ly, ha.quickExchangeBtn)) {
-      this.handleExchangeOrTopUp();
+      if (this.state.bills1000 > 0) this.handleExchangeBill();
+      else this.handleTopUpAllowance();
       return;
     }
     if (this.pullPhase === 'opening') {
@@ -439,7 +440,7 @@ class GachaNambaApp {
   private activateStation(id: string): void {
     const s = getStrings(this.state.locale);
     if (id === 'changer') {
-      this.handleExchangeOrTopUp();
+      this.handleExchangeBill();
       return;
     }
     if (id === 'soon') {
@@ -512,7 +513,7 @@ class GachaNambaApp {
     this.renderUI();
   }
 
-  private handleExchangeOrTopUp(): void {
+  private handleExchangeBill(): void {
     const s = getStrings(this.state.locale);
     const exchanged = exchangeBillForCoins(this.state);
     if (exchanged) {
@@ -523,11 +524,19 @@ class GachaNambaApp {
         this.streetRenderer.triggerBillExchangeAnim(changer.x + changer.w / 2, changer.y + changer.h - 28);
       }
       this.showToast(s.exchangeToast);
+      this.persist();
+      this.renderUI();
     } else {
-      this.state = topUpBills(this.state, 3);
-      this.audio.playAtmTopUp();
-      this.showToast(s.topUpToast);
+      this.audio.playCoinReject();
+      this.showToast(s.needBillsForExchangeToast);
     }
+  }
+
+  private handleTopUpAllowance(): void {
+    const s = getStrings(this.state.locale);
+    this.state = topUpBills(this.state, 1);
+    this.audio.playAtmTopUp();
+    this.showToast(s.topUpToast);
     this.persist();
     this.renderUI();
   }
@@ -759,16 +768,20 @@ class GachaNambaApp {
     this.attractEl.hidden = !this.attractVisible;
     this.attractEl.innerHTML = `
       <div class="attract-card">
-        <div class="attract-year">${s.appEraLine}</div>
-        <h1 class="attract-title">${s.appTitle}</h1>
-        <p class="attract-sub">${s.appSubtitle}</p>
-        <div class="attract-capsules">
-          ${sample1 ? `<img class="pixel-img" src="${getItemDataUrl(sample1.visual, false)}" alt="" />` : ''}
-          ${sample2 ? `<img class="pixel-img" src="${getItemDataUrl(sample2.visual, false)}" alt="" />` : ''}
-          ${sample3 ? `<img class="pixel-img" src="${getItemDataUrl(sample3.visual, false)}" alt="" />` : ''}
+        <div class="flyer-ribbon">
+          <div class="attract-year">${s.appEraLine}</div>
+          <h1 class="attract-title">${s.appTitle}</h1>
         </div>
-        <button type="button" class="px-btn px-btn-gold attract-start">${s.pressStart}</button>
-        <div class="attract-hint">${s.pressStartHint}</div>
+        <div class="flyer-body">
+          <p class="attract-sub">${s.appSubtitle}</p>
+          <div class="attract-capsules">
+            ${sample1 ? `<img class="pixel-img" src="${getItemDataUrl(sample1.visual, false)}" alt="" />` : ''}
+            ${sample2 ? `<img class="pixel-img" src="${getItemDataUrl(sample2.visual, false)}" alt="" />` : ''}
+            ${sample3 ? `<img class="pixel-img" src="${getItemDataUrl(sample3.visual, false)}" alt="" />` : ''}
+          </div>
+          <button type="button" class="px-btn px-btn-gold attract-start">${s.pressStart}</button>
+          <div class="attract-hint">${s.pressStartHint}</div>
+        </div>
       </div>
     `;
     this.attractEl.onclick = () => this.dismissAttract();
@@ -795,7 +808,7 @@ class GachaNambaApp {
 
     if (this.scene === 'machine') {
       const backBtn = document.createElement('button');
-      backBtn.className = 'px-btn';
+      backBtn.className = 'px-btn hud-back-btn';
       backBtn.textContent = `← ${s.backToStreet}`;
       backBtn.onclick = () => this.goToStreet();
       brand.appendChild(backBtn);
@@ -822,7 +835,7 @@ class GachaNambaApp {
     actions.className = 'hud-actions';
 
     const colBtn = document.createElement('button');
-    colBtn.className = `px-btn ${this.modal === 'booklet' || this.modal === 'shelf' ? 'active' : ''}`;
+    colBtn.className = `px-btn hud-booklet-btn ${this.modal === 'booklet' || this.modal === 'shelf' ? 'active' : ''}`;
     colBtn.textContent = s.tabBooklet;
     colBtn.onclick = () => {
       this.audio.playUiTick();
@@ -832,7 +845,7 @@ class GachaNambaApp {
     };
 
     const langBtn = document.createElement('button');
-    langBtn.className = 'px-btn';
+    langBtn.className = 'px-btn hud-lang-btn';
     langBtn.textContent = this.state.locale === 'ja' ? '繁' : '日';
     langBtn.onclick = () => {
       this.audio.playUiTick();
@@ -884,26 +897,6 @@ class GachaNambaApp {
         this.dockBar.appendChild(nav);
       }
 
-      const row = document.createElement('div');
-      row.className = 'dock-row';
-
-      const exBtn = document.createElement('button');
-      exBtn.className = `px-btn ${this.state.bills1000 === 0 ? 'px-btn-gold' : 'px-btn-mint'}`;
-      exBtn.textContent = this.state.bills1000 > 0 ? s.exchangeBtn : s.topUpBtn;
-      exBtn.onclick = () => this.handleExchangeOrTopUp();
-
-      const weatherBtn = document.createElement('button');
-      weatherBtn.className = 'px-btn';
-      weatherBtn.textContent = `${pickLocaleText(WEATHERS[this.state.weather].label, this.state.locale)} ▸`;
-      weatherBtn.onclick = () => {
-        this.audio.playUiTick();
-        const curIdx = WEATHER_LIST.indexOf(this.state.weather);
-        const next = WEATHER_LIST[(curIdx + 1) % WEATHER_LIST.length];
-        this.state = { ...this.state, weather: next };
-        this.persist();
-        this.renderDock();
-      };
-
       if (!this.isMobile) {
         const hoverSt = this.streetRenderer.getHoveredStation();
         const shopHint = document.createElement('div');
@@ -924,34 +917,53 @@ class GachaNambaApp {
         this.dockBar.appendChild(shopHint);
       }
 
-      row.append(exBtn, weatherBtn);
+      // Physically separated bar: [LEFT: Exchange]  [CENTER: Time Mood]  [RIGHT: +¥1000 Allowance]
+      const streetBar = document.createElement('div');
+      streetBar.className = 'dock-street-bar';
+
+      const exBtn = document.createElement('button');
+      exBtn.className = 'px-btn px-btn-mint dock-exchange-btn';
+      exBtn.disabled = this.state.bills1000 === 0;
+      exBtn.textContent = this.isMobile ? s.exchangeShortBtn : s.exchangeBtn;
+      exBtn.onclick = () => this.handleExchangeBill();
+
+      const weatherBtn = document.createElement('button');
+      weatherBtn.className = 'px-btn dock-mood-btn';
+      weatherBtn.textContent = `${pickLocaleText(WEATHERS[this.state.weather].label, this.state.locale)} ▸`;
+      weatherBtn.onclick = () => {
+        this.audio.playUiTick();
+        const curIdx = WEATHER_LIST.indexOf(this.state.weather);
+        const next = WEATHER_LIST[(curIdx + 1) % WEATHER_LIST.length];
+        this.state = { ...this.state, weather: next };
+        this.persist();
+        this.renderDock();
+      };
+
+      const allowanceBtn = document.createElement('button');
+      allowanceBtn.className = 'px-btn px-btn-allowance dock-allowance-btn';
+      allowanceBtn.textContent = this.isMobile ? s.topUpShortBtn : s.topUpBtn;
+      allowanceBtn.onclick = () => this.handleTopUpAllowance();
+
+      streetBar.append(exBtn, weatherBtn, allowanceBtn);
+      this.dockBar.appendChild(streetBar);
 
       if (this.isMobile) {
-        const enterBtn = document.createElement('button');
         const focusedMachine = MACHINES[this.mobileStationIndex - 1];
         if (focusedMachine) {
-          enterBtn.className = 'px-btn px-btn-gold';
+          const enterRow = document.createElement('div');
+          enterRow.className = 'dock-row';
+          const enterBtn = document.createElement('button');
+          enterBtn.className = 'px-btn px-btn-gold dock-primary-btn';
           enterBtn.textContent = s.shopEnterBtn(focusedMachine.code, focusedMachine.priceYen);
           enterBtn.onclick = () => {
             this.audio.playUiTick();
             this.enterMachine(focusedMachine.id);
           };
-          row.appendChild(enterBtn);
+          enterRow.appendChild(enterBtn);
+          this.dockBar.appendChild(enterRow);
         }
       }
 
-      const canRefund =
-      this.coinsInsertedYen > 0 &&
-      (this.pullPhase === 'ready' || (this.pullPhase === 'cranking' && this.crank.angleDeg < 15));
-    if (canRefund) {
-      const retBtn = document.createElement('button');
-      retBtn.className = 'px-btn';
-      retBtn.textContent = s.returnCoinsBtn(this.coinsInsertedYen);
-      retBtn.onclick = () => this.handleReturnLever();
-      row.appendChild(retBtn);
-    }
-
-    this.dockBar.appendChild(row);
       return;
     }
 
@@ -1002,21 +1014,24 @@ class GachaNambaApp {
 
     if (left === 0 && pending === 0 && this.pullPhase === 'ready') {
       const refillBtn = document.createElement('button');
-      refillBtn.className = 'px-btn px-btn-gold px-btn-lg';
+      refillBtn.className = 'px-btn px-btn-gold px-btn-lg dock-primary-btn';
       refillBtn.textContent = s.refillBtn(total);
       refillBtn.onclick = () => this.handleRefillMachine();
       row.appendChild(refillBtn);
     } else if (this.pullPhase === 'ready') {
       if (!this.state.freePlay && this.state.coins100 === 0) {
-        const goEx = document.createElement('button');
-        goEx.className = 'px-btn px-btn-gold px-btn-lg';
-        goEx.textContent = this.state.bills1000 > 0 ? s.exchangeBtn : s.topUpBtn;
-        goEx.onclick = () => this.handleExchangeOrTopUp();
-        row.appendChild(goEx);
+        const exAction = document.createElement('button');
+        exAction.className = `px-btn ${this.state.bills1000 > 0 ? 'px-btn-mint' : 'px-btn-allowance'} px-btn-lg dock-primary-btn`;
+        exAction.textContent = this.state.bills1000 > 0 ? s.exchangeBtn : s.topUpBtn;
+        exAction.onclick = () => {
+          if (this.state.bills1000 > 0) this.handleExchangeBill();
+          else this.handleTopUpAllowance();
+        };
+        row.appendChild(exAction);
       } else {
         const needed = machine.priceYen - this.coinsInsertedYen;
         const coinBtn = document.createElement('button');
-        coinBtn.className = 'px-btn px-btn-gold px-btn-lg';
+        coinBtn.className = 'px-btn px-btn-gold px-btn-lg dock-primary-btn';
         coinBtn.textContent = this.state.freePlay
           ? s.freeUnlockBtn
           : s.insertCoinBtn(needed, machine.priceYen);
@@ -1025,20 +1040,20 @@ class GachaNambaApp {
       }
     } else if (this.pullPhase === 'coin_rejected') {
       const leverBtn = document.createElement('button');
-      leverBtn.className = 'px-btn px-btn-danger px-btn-lg';
+      leverBtn.className = 'px-btn px-btn-danger px-btn-lg dock-primary-btn';
       leverBtn.textContent = s.returnLeverBtn;
       leverBtn.onclick = () => this.handleReturnLever();
       row.appendChild(leverBtn);
     } else if (this.pullPhase === 'cranking') {
       if (this.crank.jammed) {
         const tapBtn = document.createElement('button');
-        tapBtn.className = 'px-btn px-btn-danger px-btn-lg';
+        tapBtn.className = 'px-btn px-btn-danger px-btn-lg dock-primary-btn';
         tapBtn.textContent = s.tapToUnjamBtn;
         tapBtn.onclick = () => this.handleTapMachine();
         row.appendChild(tapBtn);
       } else {
         const holdBtn = document.createElement('button');
-        holdBtn.className = 'px-btn px-btn-mint px-btn-lg';
+        holdBtn.className = 'px-btn px-btn-mint px-btn-lg dock-primary-btn';
         holdBtn.textContent = `⟳ ${s.holdToTurnBtn}`;
         holdBtn.addEventListener('pointerdown', () => {
           this.audio.unlock();
@@ -1054,19 +1069,19 @@ class GachaNambaApp {
       }
     } else if (this.pullPhase === 'dispensing') {
       const waitBtn = document.createElement('button');
-      waitBtn.className = 'px-btn px-btn-lg';
+      waitBtn.className = 'px-btn px-btn-lg dock-primary-btn';
       waitBtn.disabled = true;
       waitBtn.textContent = s.droppingHint;
       row.appendChild(waitBtn);
     } else if (this.pullPhase === 'dispensed') {
       const openBtn = document.createElement('button');
-      openBtn.className = 'px-btn px-btn-gold px-btn-lg';
+      openBtn.className = 'px-btn px-btn-gold px-btn-lg dock-primary-btn';
       openBtn.textContent = s.openFlapBtn;
       openBtn.onclick = () => this.handleOpenFlap();
       row.appendChild(openBtn);
     } else if (this.pullPhase === 'opening') {
       const popBtn = document.createElement('button');
-      popBtn.className = 'px-btn px-btn-gold px-btn-lg';
+      popBtn.className = 'px-btn px-btn-gold px-btn-lg dock-primary-btn';
       popBtn.textContent = s.popCapsuleBtn;
       popBtn.onclick = () => this.handlePopCapsule();
       row.appendChild(popBtn);
@@ -1077,7 +1092,7 @@ class GachaNambaApp {
       (this.pullPhase === 'ready' || (this.pullPhase === 'cranking' && this.crank.angleDeg < 15));
     if (canRefund) {
       const retBtn = document.createElement('button');
-      retBtn.className = 'px-btn';
+      retBtn.className = 'px-btn dock-refund-btn';
       retBtn.textContent = s.returnCoinsBtn(this.coinsInsertedYen);
       retBtn.onclick = () => this.handleReturnLever();
       row.appendChild(retBtn);
