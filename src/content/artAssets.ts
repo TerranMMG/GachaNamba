@@ -2,6 +2,8 @@ export type ArtKey =
   | 'shopBgDesktop'
   | 'shopBgMobile'
   | 'chassis'
+  | 'chassisUpper'
+  | 'chassisLower'
   | 'changer'
   | 'recycleBin'
   | 'posterDecor1'
@@ -13,8 +15,10 @@ const ART_URLS: Record<ArtKey, string> = {
   shopBgDesktop: './assets/art/shop-bg-desktop.png',
   shopBgMobile: './assets/art/shop-bg-mobile.png',
   chassis: './assets/art/capsule-station-chassis.png',
-  changer: './assets/art/changer-unit.png',
-  recycleBin: './assets/art/recycle-bin.png',
+  chassisUpper: './assets/art/capsule-station-upper.png',
+  chassisLower: './assets/art/capsule-station-lower.png',
+  changer: './assets/art/changer-unit.png?v=2',
+  recycleBin: './assets/art/recycle-bin.png?v=2',
   posterDecor1: './assets/art/poster-decor-1.png',
   posterDecor2: './assets/art/poster-decor-2.png',
   posterDecor3: './assets/art/poster-decor-3.png',
@@ -25,6 +29,8 @@ const ART_URLS: Record<ArtKey, string> = {
  * Exact normalized anchor coordinates (0..1) measured directly from `public/assets/art/capsule-station-chassis.png` (182×344).
  */
 export const BANDAI_ASPECT = 182 / 344;
+export const BANDAI_UPPER_ASPECT = 178 / 314;
+export const BANDAI_LOWER_ASPECT = 178 / 313;
 
 export const BANDAI_ANCHORS = {
   dome: { x: 0.038, y: 0.082, w: 0.924, h: 0.376 },
@@ -39,6 +45,35 @@ export const BANDAI_ANCHORS = {
   leftSticker: { x: 0.105, y: 0.588, w: 0.192, h: 0.078 },
   cautionSticker: { x: 0.6868, y: 0.6831, w: 0.1758, h: 0.0814 },
   chuteHole: { cx: 0.2857, cy: 0.7922, r: 0.142 },
+} as const;
+
+/** Transformed anchor ratios for `capsule-station-upper.png` (178×314, cropped x=[2:180], y=[0:314]). */
+export const BANDAI_UPPER_ANCHORS = {
+  dome: { x: 0.0276, y: 0.0898, w: 0.9448, h: 0.4119 },
+  poster: { x: 0.1063, y: 0.0964, w: 0.7873, h: 0.2596 },
+  crank: { cx: 0.5, cy: 0.6798, outerR: 0.1902, innerR: 0.1452 },
+} as const;
+
+/** Transformed anchor ratios for `capsule-station-lower.png` (178×313, cropped x=[2:180], y=[31:344]). */
+export const BANDAI_LOWER_ANCHORS = {
+  dome: { x: 0.0276, y: 0.008, w: 0.9448, h: 0.4132 },
+  poster: { x: 0.1063, y: 0.025, w: 0.7873, h: 0.2605 },
+  crank: { cx: 0.5, cy: 0.5829, outerR: 0.1902, innerR: 0.1452 },
+} as const;
+
+/** Measured front-face anchors for harmonized 3/4 `changer-unit.png` (69×176, front face x=0..64). */
+export const CHANGER_ANCHORS = {
+  frontCenterX: 0.4638,
+  marqueeY: 0.114,
+  subY: 0.172,
+  ledY: 0.3239,
+  billY: 0.4403,
+} as const;
+
+/** Measured front-face anchors for harmonized 3/4 `recycle-bin.png` (61×146, front face x=4..60). */
+export const BIN_ANCHORS = {
+  frontCenterX: 0.5246,
+  plaqueY: 0.1438,
 } as const;
 
 const loadedImages = new Map<ArtKey, HTMLImageElement>();
