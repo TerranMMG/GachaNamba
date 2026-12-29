@@ -18,6 +18,7 @@ import {
   insertOneCoin,
   openPendingCapsule,
   refillMachineDrum,
+  refundCoins,
   sellDuplicateItem,
   serializeState,
   topUpBills,
@@ -176,4 +177,25 @@ test('dispensing does NOT spoil booklet or inventory until pending capsule is ex
   assert.equal(opened.outcome.state.inventory[item.id], 1);
   assert.equal(opened.outcome.state.totalPulls, 1);
   assert.equal(opened.outcome.state.shelfSlots[0], item.id);
+});
+
+test('refundCoins restores exact inserted coins in normal mode and never mints coins in freePlay', () => {
+  const initial = createInitialState('zh-TW', MACHINES, () => 0.5);
+  assert.equal(initial.coins100, 5);
+
+  const after1 = insertOneCoin(initial)!;
+  const after2 = insertOneCoin(after1)!;
+  assert.equal(after2.coins100, 3);
+
+  const refunded = refundCoins(after2, 2);
+  assert.equal(refunded.coins100, 5);
+
+  // Zero or negative count is a safe no-op
+  assert.equal(refundCoins(refunded, 0).coins100, 5);
+  assert.equal(refundCoins(refunded, -3).coins100, 5);
+
+  // freePlay mode must NEVER mint coins on refund
+  const fp = { ...initial, freePlay: true, coins100: 0 };
+  const afterFpRefund = refundCoins(fp, 2);
+  assert.equal(afterFpRefund.coins100, 0);
 });

@@ -50,6 +50,18 @@ export interface UiStrings {
   freeUnlockBtn: string;
   coinRejected: string;
   returnLeverBtn: string;
+  returnCoinsBtn: (yen: number) => string;
+  coinsReturnedToast: (yen: number, count: number) => string;
+  coinRejectClearedToast: string;
+  noCoinsToReturnToast: string;
+  cantReturnTurningToast: string;
+  autoRefundToast: (yen: number) => string;
+  hudCoinsLabel: (n: number) => string;
+  hudBillsLabel: (n: number) => string;
+  walletTrayTitle: string;
+  walletInsertedLabel: (paid: number, total: number) => string;
+  walletNeedCoinsShort: string;
+  walletQuickExchange: string;
   crankHint: string;
   holdToTurnBtn: string;
   jamAlert: string;
@@ -173,6 +185,18 @@ const ZH_TW: UiStrings = {
   freeUnlockBtn: '直接解鎖旋鈕',
   coinRejected: '舊硬幣退幣了！請按「返却」按鈕重投',
   returnLeverBtn: '按返却重投',
+  returnCoinsBtn: (yen) => `退幣 ¥${yen}`,
+  coinsReturnedToast: (yen, count) => `已退還 ¥${yen}（${count} 枚百円硬幣）`,
+  coinRejectClearedToast: '已退出舊硬幣，請重新投幣！',
+  noCoinsToReturnToast: '目前尚未投入硬幣',
+  cantReturnTurningToast: '旋鈕已開始轉動，無法退幣',
+  autoRefundToast: (yen) => `已自動退還未使用的 ¥${yen}`,
+  hudCoinsLabel: (n) => `百円硬幣 ×${n}`,
+  hudBillsLabel: (n) => `千円鈔 ×${n}`,
+  walletTrayTitle: '手邊零錢',
+  walletInsertedLabel: (paid, total) => `已投 ${paid}/${total}枚`,
+  walletNeedCoinsShort: '硬幣不足',
+  walletQuickExchange: '立即換幣',
   crankHint: '順時針轉動旋鈕（拖曳 / 滾輪 / 長按）',
   holdToTurnBtn: '按住旋轉',
   jamAlert: '微微卡蛋！輕拍機身就能震落',
@@ -313,6 +337,18 @@ const JA: UiStrings = {
   freeUnlockBtn: 'ロック解除して回す',
   coinRejected: '硬貨が戻ってきた！「返却」ボタンで再投入',
   returnLeverBtn: '返却ボタンを押す',
+  returnCoinsBtn: (yen) => `返却 ¥${yen}`,
+  coinsReturnedToast: (yen, count) => `¥${yen}（${count}枚）返却しました`,
+  coinRejectClearedToast: '硬貨を取り出しました。もう一度投入してね！',
+  noCoinsToReturnToast: 'まだコインが投入されていません',
+  cantReturnTurningToast: '回転中は返却できません',
+  autoRefundToast: (yen) => `未使用の ¥${yen} を返却しました`,
+  hudCoinsLabel: (n) => `100円玉 ×${n}`,
+  hudBillsLabel: (n) => `千円札 ×${n}`,
+  walletTrayTitle: '手持ちコイン',
+  walletInsertedLabel: (paid, total) => `投入 ${paid}/${total}枚`,
+  walletNeedCoinsShort: 'コイン不足',
+  walletQuickExchange: 'すぐ両替',
   crankHint: '時計回りにハンドルを回そう（ドラッグ / ホイール / 長押し）',
   holdToTurnBtn: '長押しで回す',
   jamAlert: '少し引っかかった！本体を軽くトントンしよう',

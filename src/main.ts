@@ -28,6 +28,7 @@ import {
   loadState,
   openPendingCapsule,
   refillMachineDrum,
+  refundCoins,
   saveState,
   sellDuplicateItem,
   serializeState,
@@ -382,6 +383,10 @@ class GachaNambaApp {
 
   private onMachinePointerDown(e: PointerEvent, lx: number, ly: number): void {
     const ha = this.machineRenderer.hitAreas;
+    if (ha.quickExchangeBtn.w > 0 && this.inRect(lx, ly, ha.quickExchangeBtn)) {
+      this.handleExchangeOrTopUp();
+      return;
+    }
     if (this.pullPhase === 'opening') {
       this.handlePopCapsule();
       return;
@@ -392,15 +397,21 @@ class GachaNambaApp {
         return;
       }
     }
-    if (this.pullPhase === 'ready') {
-      if (this.inRect(lx, ly, ha.coinSlot)) {
-        this.handleInsertCoin();
-        return;
-      }
-    }
     if (this.pullPhase === 'coin_rejected') {
       if (this.inRect(lx, ly, ha.returnBtn) || this.inRect(lx, ly, ha.coinSlot)) {
         this.handleReturnLever();
+        return;
+      }
+    }
+    if (this.pullPhase === 'ready' || this.pullPhase === 'cranking') {
+      if (this.inRect(lx, ly, ha.returnBtn)) {
+        this.handleReturnLever();
+        return;
+      }
+    }
+    if (this.pullPhase === 'ready') {
+      if (this.inRect(lx, ly, ha.coinSlot)) {
+        this.handleInsertCoin();
         return;
       }
     }
@@ -473,7 +484,21 @@ class GachaNambaApp {
   }
 
   private goToStreet(): void {
-    this.audio.playUiTick();
+    const s = getStrings(this.state.locale);
+    if (this.coinsInsertedYen > 0 && !this.crank.dispensedThisTurn) {
+      const refundedYen = this.coinsInsertedYen;
+      const count = Math.round(refundedYen / 100);
+      if (!this.state.freePlay) {
+        this.state = refundCoins(this.state, count);
+        this.persist();
+        this.audio.playCoinReturn(count);
+        this.showToast(s.autoRefundToast(refundedYen));
+      } else {
+        this.audio.playUiTick();
+      }
+    } else {
+      this.audio.playUiTick();
+    }
     this.scene = 'street';
     this.pullPhase = 'ready';
     this.coinsInsertedYen = 0;
@@ -560,9 +585,37 @@ class GachaNambaApp {
   }
 
   private handleReturnLever(): void {
+    const s = getStrings(this.state.locale);
+    if (this.pullPhase === 'coin_rejected') {
+      this.pullPhase = 'ready';
+      this.audio.playCoinReturn(1);
+      this.machineRenderer.triggerCoinReturn(1);
+      this.showToast(s.coinRejectClearedToast);
+      this.renderUI();
+      return;
+    }
+    if (this.pullPhase === 'cranking' && (this.crank.angleDeg >= 15 || this.crank.dispensedThisTurn)) {
+      this.audio.playUiTick();
+      this.showToast(s.cantReturnTurningToast);
+      return;
+    }
+    if (this.coinsInsertedYen > 0) {
+      const yen = this.coinsInsertedYen;
+      const count = Math.round(yen / 100);
+      this.state = refundCoins(this.state, count);
+      this.coinsInsertedYen = 0;
+      this.crank.reset(false);
+      this.pullPhase = 'ready';
+      this.audio.playCoinReturn(count);
+      this.machineRenderer.triggerCoinReturn(count);
+      this.showToast(s.coinsReturnedToast(yen, count));
+      this.persist();
+      this.renderUI();
+      return;
+    }
     this.audio.playUiTick();
-    this.pullPhase = 'ready';
-    this.renderUI();
+    this.machineRenderer.triggerCoinReturn(0);
+    this.showToast(s.noCoinsToReturnToast);
   }
 
   private unlockCrank(): void {
@@ -758,11 +811,11 @@ class GachaNambaApp {
     } else {
       const bills = document.createElement('span');
       bills.className = 'wallet-chip bill';
-      bills.textContent = `¥1000×${this.state.bills1000}`;
+      bills.innerHTML = `<span class="bill-dot">¥</span>${s.hudBillsLabel(this.state.bills1000)}`;
       const coins = document.createElement('span');
-      coins.className = 'wallet-chip';
-      coins.textContent = `¥100×${this.state.coins100}`;
-      wallet.append(bills, coins);
+      coins.className = `wallet-chip coin${this.state.coins100 === 0 ? ' empty' : ''}`;
+      coins.innerHTML = `<span class="coin-dot">100</span>${s.hudCoinsLabel(this.state.coins100)}`;
+      wallet.append(coins, bills);
     }
 
     const actions = document.createElement('div');
@@ -899,7 +952,18 @@ class GachaNambaApp {
         }
       }
 
-      this.dockBar.appendChild(row);
+      const canRefund =
+      this.coinsInsertedYen > 0 &&
+      (this.pullPhase === 'ready' || (this.pullPhase === 'cranking' && this.crank.angleDeg < 15));
+    if (canRefund) {
+      const retBtn = document.createElement('button');
+      retBtn.className = 'px-btn';
+      retBtn.textContent = s.returnCoinsBtn(this.coinsInsertedYen);
+      retBtn.onclick = () => this.handleReturnLever();
+      row.appendChild(retBtn);
+    }
+
+    this.dockBar.appendChild(row);
       return;
     }
 
@@ -1018,6 +1082,17 @@ class GachaNambaApp {
       popBtn.textContent = s.popCapsuleBtn;
       popBtn.onclick = () => this.handlePopCapsule();
       row.appendChild(popBtn);
+    }
+
+    const canRefund =
+      this.coinsInsertedYen > 0 &&
+      (this.pullPhase === 'ready' || (this.pullPhase === 'cranking' && this.crank.angleDeg < 15));
+    if (canRefund) {
+      const retBtn = document.createElement('button');
+      retBtn.className = 'px-btn';
+      retBtn.textContent = s.returnCoinsBtn(this.coinsInsertedYen);
+      retBtn.onclick = () => this.handleReturnLever();
+      row.appendChild(retBtn);
     }
 
     this.dockBar.appendChild(row);

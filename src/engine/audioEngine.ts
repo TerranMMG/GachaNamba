@@ -372,6 +372,19 @@ export class AudioEngine {
     this.noiseBurst(0.04, 1650, 0.09 * amp, 0.004);
   }
 
+  playCoinReturn(coinCount = 1): void {
+    if (!this.sfxEnabled) return;
+    this.unlock();
+    const n = Math.max(1, Math.min(3, Math.floor(coinCount || 1)));
+    for (let i = 0; i < n; i += 1) {
+      const delay = i * 0.085;
+      // Descending metallic ¥100 coin clink tumbling into the lower-right return pocket
+      this.tone(2680 - i * 110, 'triangle', 0.12, 0.13, undefined, 2120 - i * 90, delay);
+      this.tone(3820 - i * 130, 'sine', 0.11, 0.075, undefined, undefined, delay + 0.014);
+      this.noiseBurst(0.035, 2900, 0.055, delay + 0.008);
+    }
+  }
+
   playBinClatter(): void {
     if (!this.sfxEnabled) return;
     this.unlock();

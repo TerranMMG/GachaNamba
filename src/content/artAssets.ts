@@ -4,6 +4,8 @@ export type ArtKey =
   | 'chassis'
   | 'chassisUpper'
   | 'chassisLower'
+  | 'chassisUpperSm'
+  | 'chassisLowerSm'
   | 'changer'
   | 'recycleBin'
   | 'posterDecor1'
@@ -14,9 +16,11 @@ export type ArtKey =
 const ART_URLS: Record<ArtKey, string> = {
   shopBgDesktop: './assets/art/shop-bg-desktop.png',
   shopBgMobile: './assets/art/shop-bg-mobile.png',
-  chassis: './assets/art/capsule-station-chassis.png?v=3',
-  chassisUpper: './assets/art/capsule-station-upper.png?v=3',
-  chassisLower: './assets/art/capsule-station-lower.png?v=3',
+  chassis: './assets/art/capsule-station-chassis.png?v=4',
+  chassisUpper: './assets/art/capsule-station-upper.png?v=4',
+  chassisLower: './assets/art/capsule-station-lower.png?v=4',
+  chassisUpperSm: './assets/art/capsule-station-upper-sm.png?v=4',
+  chassisLowerSm: './assets/art/capsule-station-lower-sm.png?v=4',
   changer: './assets/art/changer-unit.png?v=3',
   recycleBin: './assets/art/recycle-bin.png?v=3',
   posterDecor1: './assets/art/poster-decor-1.png',
@@ -26,11 +30,11 @@ const ART_URLS: Record<ArtKey, string> = {
 };
 
 /**
- * Exact normalized anchor coordinates (0..1) measured directly from `public/assets/art/capsule-station-chassis.png` (182×344).
+ * Exact normalized anchor coordinates (0..1) aligned to native pixel-art Bandai sprites.
  */
 export const BANDAI_ASPECT = 182 / 344;
-export const BANDAI_UPPER_ASPECT = 178 / 314;
-export const BANDAI_LOWER_ASPECT = 178 / 313;
+export const BANDAI_UPPER_ASPECT = 52 / 92;
+export const BANDAI_LOWER_ASPECT = 52 / 91;
 
 export const BANDAI_ANCHORS = {
   dome: { x: 0.038, y: 0.082, w: 0.924, h: 0.376 },

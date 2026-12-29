@@ -170,6 +170,20 @@ export function insertOneCoin(state: GameState): GameState | null {
   };
 }
 
+/**
+ * Refunds inserted ¥100 coins back to the player's pocket.
+ * Strict no-op in freePlay mode so coins can never be minted.
+ */
+export function refundCoins(state: GameState, coinCount: number): GameState {
+  if (state.freePlay || coinCount <= 0) {
+    return state;
+  }
+  return {
+    ...state,
+    coins100: state.coins100 + Math.floor(coinCount),
+  };
+}
+
 export function getMachineProgress(
   state: GameState,
   machine: MachineDefinition,

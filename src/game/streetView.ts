@@ -289,6 +289,69 @@ export class StreetViewRenderer {
       bold: true,
     });
 
+    // ── 2b. Diegetic In-Canvas Wallet Display (always clear in-game!) ──
+    if (!mobile) {
+      // Desktop top-left ceiling soffit plaque (x=8..174, y=8..50)
+      drawBevelBox(ctx, 8, 8, 166, 42, '#1b162c', '#d5c4a4', '#0e0b1a', '#383f45');
+      if (state.freePlay) {
+        drawPixelSparkle(ctx, 24, 29, 5, '#ffe45e');
+        labels.drawText(s.freePlayChip, 36, 29, {
+          size: 12.5,
+          color: '#ffe45e',
+          baseline: 'middle',
+          bold: true,
+          maxWidth: 130,
+        });
+      } else {
+        drawPixelCoin(ctx, 21, 20, 5);
+        labels.drawText(s.hudCoinsLabel(state.coins100), 31, 20, {
+          size: 10.5,
+          color: state.coins100 === 0 ? '#ff7d7d' : '#ffe45e',
+          baseline: 'middle',
+          bold: true,
+          maxWidth: 136,
+        });
+        drawPixelBill(ctx, 13, 33, 16, 8);
+        labels.drawText(s.hudBillsLabel(state.bills1000), 33, 37, {
+          size: 9.5,
+          color: '#9cf5e1',
+          baseline: 'middle',
+          bold: true,
+          maxWidth: 134,
+        });
+      }
+    } else {
+      // Mobile compact bar cleanly beneath signboard (y=72..98, well above upper domes!)
+      drawBevelBox(ctx, 48, 72, 264, 26, '#1b162c', '#d5c4a4', '#0e0b1a', '#383f45');
+      if (state.freePlay) {
+        drawPixelSparkle(ctx, 128, 85, 4, '#ffe45e');
+        labels.drawText(s.freePlayChip, width / 2 + 8, 85, {
+          size: 11,
+          color: '#ffe45e',
+          align: 'center',
+          baseline: 'middle',
+          bold: true,
+        });
+      } else {
+        drawPixelCoin(ctx, 68, 85, 5);
+        labels.drawText(s.hudCoinsLabel(state.coins100), 79, 85, {
+          size: 10.2,
+          color: state.coins100 === 0 ? '#ff7d7d' : '#ffe45e',
+          baseline: 'middle',
+          bold: true,
+          maxWidth: 106,
+        });
+        drawPixelBill(ctx, 193, 81, 16, 8);
+        labels.drawText(s.hudBillsLabel(state.bills1000), 214, 85, {
+          size: 9.6,
+          color: '#9cf5e1',
+          baseline: 'middle',
+          bold: true,
+          maxWidth: 92,
+        });
+      }
+    }
+
     // Compute stations
     const stations = this.layoutStations(width, height, mobile);
     const floorY = mobile ? height - 80 : 298;
@@ -486,7 +549,11 @@ export class StreetViewRenderer {
   ): void {
     const s = getStrings(state.locale);
     const isMobileSize = w >= 90;
-    const chassisImg = getArtImage(isUpperStacked ? 'chassisUpper' : 'chassisLower');
+    const chassisImg = getArtImage(
+      isUpperStacked
+        ? isMobileSize ? 'chassisUpper' : 'chassisUpperSm'
+        : isMobileSize ? 'chassisLower' : 'chassisLowerSm',
+    );
     const a = isUpperStacked ? BANDAI_UPPER_ANCHORS : BANDAI_LOWER_ANCHORS;
 
     const dome = {

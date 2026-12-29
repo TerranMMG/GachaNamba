@@ -11,6 +11,7 @@ import {
   drawCornerBrackets,
   drawDitherRect,
   drawPixelAscii,
+  drawPixelBill,
   drawPixelCapsule,
   drawPixelCircle,
   drawPixelCoin,
@@ -54,6 +55,7 @@ export interface MachineHitAreas {
   flap: { x: number; y: number; w: number; h: number };
   cabinet: { x: number; y: number; w: number; h: number };
   openingCapsule: { x: number; y: number; r: number };
+  quickExchangeBtn: { x: number; y: number; w: number; h: number };
 }
 
 interface ConfettiParticle {
@@ -106,11 +108,15 @@ export class MachineViewRenderer {
     flap: { x: 0, y: 0, w: 0, h: 0 },
     cabinet: { x: 0, y: 0, w: 0, h: 0 },
     openingCapsule: { x: 0, y: 0, r: 42 },
+    quickExchangeBtn: { x: 0, y: 0, w: 0, h: 0 },
   };
 
   shakeTime = 0;
   shakeMag = 0;
   coinDropAnim = 0;
+  returnBtnAnim = 0;
+  returnCoinAnim = 0;
+  returnCoinCount = 0;
   flashAlpha = 0;
   flashColor = '#ffffff';
   confetti: ConfettiParticle[] = [];
@@ -155,6 +161,14 @@ export class MachineViewRenderer {
 
   triggerCoinDrop(): void {
     this.coinDropAnim = 0.38;
+  }
+
+  triggerCoinReturn(coinCount: number): void {
+    this.returnBtnAnim = 0.18;
+    if (coinCount > 0) {
+      this.returnCoinCount = Math.min(3, Math.floor(coinCount));
+      this.returnCoinAnim = 0.48;
+    }
   }
 
   triggerRevealBurst(rarity: CapsuleItemDefinition['rarity'], cx: number, cy: number): void {
@@ -204,6 +218,8 @@ export class MachineViewRenderer {
       if (this.shakeTime === 0) this.shakeMag = 0;
     }
     if (this.coinDropAnim > 0) this.coinDropAnim = Math.max(0, this.coinDropAnim - dt);
+    if (this.returnBtnAnim > 0) this.returnBtnAnim = Math.max(0, this.returnBtnAnim - dt);
+    if (this.returnCoinAnim > 0) this.returnCoinAnim = Math.max(0, this.returnCoinAnim - dt);
     if (this.flashAlpha > 0) this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2.1);
 
     // 3-stage physical capsule drop & multi-bounce chute simulation
@@ -309,12 +325,13 @@ export class MachineViewRenderer {
     }
 
     // Native exact-aspect hero Bandai Capsule Station placement
-    const cabH = mobile ? 612 : 344;
-    const cabW = Math.round(cabH * BANDAI_ASPECT); // 182 on PC (1:1 native!), 324 on Mobile
+    const cabH = mobile ? 592 : 344;
+    const cabW = Math.round(cabH * BANDAI_ASPECT); // 182 on PC (1:1 native!), 313 on Mobile
     const cab = mobile
-      ? { x: Math.round((width - cabW) / 2), y: 14, w: cabW, h: cabH }
+      ? { x: Math.round((width - cabW) / 2), y: 36, w: cabW, h: cabH }
       : { x: 64, y: 8, w: cabW, h: cabH };
     this.hitAreas.cabinet = cab;
+    this.hitAreas.quickExchangeBtn = { x: 0, y: 0, w: 0, h: 0 };
 
     // ── 2. Flush Neighboring Bandai Capsule Station Slices ────────────
     if (chassisImg) {
@@ -540,11 +557,17 @@ export class MachineViewRenderer {
       drawPixelCoin(ctx, coinCx, dropY, mobile ? 7 : 5);
     }
 
-    // Blue oval "返却" button label (flashes red on rare coin reject!)
+    // Blue oval "返却" button label (highlights bright cyan when refundable, red on reject!)
+    const canReturnCoins =
+      phase === 'coin_rejected' ||
+      (coinsInsertedYen > 0 && (phase === 'ready' || (phase === 'cranking' && crank.angleDeg < 15)));
+    const pressOff = this.returnBtnAnim > 0 ? 1.2 : 0;
     if (phase === 'coin_rejected') {
-      drawRoundedRect(ctx, retRect.x - 1, retRect.y - 1, retRect.w + 2, retRect.h + 2, retRect.w / 2, '#e8384f', '#7a0f20', 1);
+      drawRoundedRect(ctx, retRect.x - 1, retRect.y - 1 + pressOff, retRect.w + 2, retRect.h + 2, retRect.w / 2, '#e8384f', '#ffd2d9', 1.2);
+    } else if (canReturnCoins) {
+      drawRoundedRect(ctx, retRect.x - 1, retRect.y - 1 + pressOff, retRect.w + 2, retRect.h + 2, retRect.w / 2, '#3b63a3', '#7ec8ff', 1.4);
     }
-    labels.drawText(s.canvasReturnBtn, retRect.x + retRect.w / 2, retRect.y + retRect.h / 2, {
+    labels.drawText(s.canvasReturnBtn, retRect.x + retRect.w / 2, retRect.y + retRect.h / 2 + pressOff, {
       size: mobile ? 7.8 : 5.2,
       color: '#ffffff',
       align: 'center',
@@ -552,6 +575,20 @@ export class MachineViewRenderer {
       bold: true,
       maxWidth: retRect.w - 2,
     });
+
+    // Refunded coins clinking down into the lower-right return pocket (返却口)
+    if (this.returnCoinAnim > 0) {
+      const pX = cab.x + 0.715 * cab.w;
+      const pY = cab.y + 0.835 * cab.h;
+      const progress = 1 - this.returnCoinAnim / 0.48;
+      for (let i = 0; i < this.returnCoinCount; i += 1) {
+        const localT = Math.max(0, Math.min(1, (progress - i * 0.14) / 0.68));
+        if (localT <= 0) continue;
+        const dropY = pY - 12 + localT * 14 - Math.sin(localT * Math.PI) * 5;
+        const spreadX = (i - (this.returnCoinCount - 1) / 2) * (mobile ? 8 : 5);
+        drawPixelCoin(ctx, pX + spreadX, dropY, mobile ? 6 : 4);
+      }
+    }
 
     // Left white instruction decal ("投幣後右轉" / "右へ回す")
     const lBox = {
@@ -717,9 +754,64 @@ export class MachineViewRenderer {
       }
     }
 
-    // ── 10. PC Right-Side Spoiler-Free Lineup Stand ───────────────────
+    // ── 10. Diegetic In-Canvas Wallet & Inserted-Coin Tray ────────────
     if (!mobile) {
-      this.renderPcLineupStand(ctx, labels, machine, state, sim, timeSec);
+      this.renderPcLineupStand(ctx, labels, machine, state, sim, coinsInsertedYen, timeSec);
+    } else {
+      const wx = 16;
+      const wy = 6;
+      const ww = 328;
+      const wh = 24;
+      drawBevelBox(ctx, wx, wy, ww, wh, '#120e24', '#59668f', '#06040d', '#383f45');
+      if (state.freePlay) {
+        drawPixelSparkle(ctx, wx + 16, wy + 12, 4, '#ffe45e');
+        labels.drawText(s.freePlayChip, wx + 26, wy + 12, {
+          size: 10,
+          color: '#ffe45e',
+          baseline: 'middle',
+          bold: true,
+        });
+      } else {
+        drawPixelCoin(ctx, wx + 14, wy + 12, 5);
+        labels.drawText(s.hudCoinsLabel(state.coins100), wx + 24, wy + 12, {
+          size: 10,
+          color: state.coins100 === 0 ? '#ff7d7d' : '#ffe45e',
+          baseline: 'middle',
+          bold: true,
+          maxWidth: 112,
+        });
+        drawPixelBill(ctx, wx + 132, wy + 8, 16, 8);
+        labels.drawText(`×${state.bills1000}`, wx + 152, wy + 12, {
+          size: 9.5,
+          color: '#9cf5e1',
+          baseline: 'middle',
+          bold: true,
+        });
+      }
+      if (coinsInsertedYen > 0) {
+        labels.drawBadge(s.walletInsertedLabel(paidCoins, totalCoinsNeeded), wx + ww - 46, wy + 12, {
+          size: 8.8,
+          color: '#0e1d17',
+          bg: '#6df5b0',
+          border: '#194a36',
+          padX: 4,
+          padY: 1,
+        });
+      } else if (!state.freePlay && state.coins100 === 0) {
+        const bx = wx + ww - 72;
+        const by = wy + 3;
+        const bw = 68;
+        const bh = 18;
+        this.hitAreas.quickExchangeBtn = { x: bx, y: by, w: bw, h: bh };
+        drawBevelBox(ctx, bx, by, bw, bh, '#d99b26', '#fff08a', '#8c5a09', '#2b1d07');
+        labels.drawText(s.walletQuickExchange, bx + bw / 2, by + bh / 2, {
+          size: 9,
+          color: '#1f1205',
+          align: 'center',
+          baseline: 'middle',
+          bold: true,
+        });
+      }
     }
 
     // ── 11. Opening Closed Capsule Centerpiece (zero spoilers!) ───────
@@ -855,6 +947,7 @@ export class MachineViewRenderer {
     machine: MachineDefinition,
     state: GameState,
     sim: DrumSimulation,
+    coinsInsertedYen: number,
     timeSec: number,
   ): void {
     const s = getStrings(state.locale);
@@ -919,6 +1012,62 @@ export class MachineViewRenderer {
         'center',
       );
     });
+
+    // Diegetic in-canvas wallet & inserted-coin tray directly above stock/progress bar
+    const walletY = py + ph - 88;
+    const walletH = 34;
+    const totalNeeded = Math.max(1, Math.round(machine.priceYen / 100));
+    const paidCoins = Math.round(coinsInsertedYen / 100);
+    drawBevelBox(ctx, px + 14, walletY, pw - 28, walletH, '#120e24', '#59668f', '#06040d');
+    if (state.freePlay) {
+      drawPixelSparkle(ctx, px + 30, walletY + walletH / 2, 4.5, '#ffe45e');
+      labels.drawText(s.freePlayChip, px + 42, walletY + walletH / 2, {
+        size: 11.5,
+        color: '#ffe45e',
+        baseline: 'middle',
+        bold: true,
+      });
+    } else {
+      drawPixelCoin(ctx, px + 29, walletY + walletH / 2, 5.5);
+      labels.drawText(s.hudCoinsLabel(state.coins100), px + 40, walletY + walletH / 2, {
+        size: 11,
+        color: state.coins100 === 0 ? '#ff7d7d' : '#ffe45e',
+        baseline: 'middle',
+        bold: true,
+        maxWidth: 118,
+      });
+      drawPixelBill(ctx, px + 148, walletY + walletH / 2 - 4, 16, 8);
+      labels.drawText(`×${state.bills1000}`, px + 168, walletY + walletH / 2, {
+        size: 10.5,
+        color: '#9cf5e1',
+        baseline: 'middle',
+        bold: true,
+      });
+    }
+    if (coinsInsertedYen > 0) {
+      labels.drawBadge(s.walletInsertedLabel(paidCoins, totalNeeded), px + pw - 56, walletY + walletH / 2, {
+        size: 9.2,
+        color: '#0e1d17',
+        bg: '#6df5b0',
+        border: '#194a36',
+        padX: 5,
+        padY: 1.5,
+      });
+    } else if (!state.freePlay && state.coins100 === 0) {
+      const bx = px + pw - 86;
+      const by = walletY + 6;
+      const bw = 66;
+      const bh = 22;
+      this.hitAreas.quickExchangeBtn = { x: bx, y: by, w: bw, h: bh };
+      drawBevelBox(ctx, bx, by, bw, bh, '#d99b26', '#fff08a', '#8c5a09', '#2b1d07');
+      labels.drawText(s.walletQuickExchange, bx + bw / 2, by + bh / 2, {
+        size: 9.8,
+        color: '#1f1205',
+        align: 'center',
+        baseline: 'middle',
+        bold: true,
+      });
+    }
 
     const barY = py + ph - 46;
     drawBevelBox(ctx, px + 14, barY, pw - 28, 32, '#100c22', '#4d5a80', '#06040d');
