@@ -1,0 +1,19 @@
+{
+  "name": "GACHA NAMBA 82-99",
+  "short_name": "GACHA NAMBA",
+  "description": "1982–1999 Osaka Nipponbashi pixel-art Japanese gachapon simulator.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#151026",
+  "background_color": "#151026",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

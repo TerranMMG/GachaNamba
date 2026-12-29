@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { MACHINES } from '../src/content/machines/index.ts';
+import { getMachineDrumTotal } from '../src/content/machines/schema.ts';
+import {
+  createDrumSimulation,
+  dispenseBottomCapsule,
+  startWaterfallRefill,
+  stepDrumSimulation,
+} from '../src/engine/capsulePhysics.ts';
+import {
+  completeCapsulePull,
+  createInitialState,
+  deserializeState,
+  exchangeBillForCoins,
+  getMachineProgress,
+  insertOneCoin,
+  refillMachineDrum,
+  sellDuplicateItem,
+  serializeState,
+  topUpBills,
+} from '../src/game/state.ts';
+
+test('capsule physics spawns exact stock, keeps capsules in dome bounds, dispenses to 0, and refills', () => {
+  const m = MACHINES[0];
+  const initialIds = m.items.flatMap((it) => Array<string>(it.stockCount).fill(it.id));
+  const sim = createDrumSimulation(m, initialIds);
+  assert.equal(sim.capsules.length, 24);
+
+  for (let i = 0; i < 40; i += 1) {
+    stepDrumSimulation(sim, 1 / 60, { paddleAngleRad: i * 0.12, paddleSpeed: 2.0 });
+  }
+  for (const c of sim.capsules) {
+    assert.ok(c.x >= -1 && c.x <= 1, `x out of bounds: ${c.x}`);
+    assert.ok(c.y >= -1.1 && c.y <= 1.05, `y out of bounds: ${c.y}`);
+  }
+
+  let pulled = 0;
+  while (sim.capsules.length > 0) {
+    const cap = dispenseBottomCapsule(sim);
+    assert.ok(cap);
+    pulled += 1;
+  }
+  assert.equal(pulled, 24);
+  assert.equal(dispenseBottomCapsule(sim), null);
+
+  const freshIds = startWaterfallRefill(sim, m, () => 0.5);
+  assert.equal(freshIds.length, getMachineDrumTotal(m));
+  for (let i = 0; i < 120; i += 1) {
+    stepDrumSimulation(sim, 1 / 60);
+  }
+  assert.equal(sim.capsules.length, 24);
+  assert.equal(sim.pendingRefillIds.length, 0);
+});
+
+test('economy, pull outcome, cashback, refill, and save roundtrip work cleanly', () => {
+  let state = createInitialState('zh-TW', MACHINES, () => 0.5);
+  assert.equal(state.bills1000, 2);
+  assert.equal(state.coins100, 5);
+
+  const afterExchange = exchangeBillForCoins(state);
+  assert.ok(afterExchange);
+  assert.equal(afterExchange.bills1000, 1);
+  assert.equal(afterExchange.coins100, 15);
+  state = afterExchange;
+
+  state = topUpBills(state, 3);
+  assert.equal(state.bills1000, 4);
+
+  const afterCoin = insertOneCoin(state);
+  assert.ok(afterCoin);
+  assert.equal(afterCoin.coins100, 14);
+  state = afterCoin;
+
+  // Free play never consumes coins
+  const fpState = insertOneCoin({ ...state, freePlay: true, coins100: 0 });
+  assert.ok(fpState);
+  assert.equal(fpState.coins100, 0);
+
+  // Pull first NEW item
+  const m0 = MACHINES[0];
+  const targetItem = m0.items[0];
+  const p1 = completeCapsulePull(state, m0.id, targetItem.id, MACHINES);
+  assert.equal(p1.isNew, true);
+  assert.equal(p1.ownedBefore, 0);
+  assert.equal(p1.ownedAfter, 1);
+  assert.equal(p1.state.shelfSlots[0], targetItem.id);
+  state = p1.state;
+
+  // Pull duplicate
+  const p2 = completeCapsulePull(state, m0.id, targetItem.id, MACHINES);
+  assert.equal(p2.isNew, false);
+  assert.equal(p2.ownedBefore, 1);
+  assert.equal(p2.ownedAfter, 2);
+  state = p2.state;
+
+  // Instant duplicate cashback yields coins while preserving booklet unlock
+  const coinsBeforeSell = state.coins100;
+  const sold = sellDuplicateItem(state, targetItem.id, targetItem.sellPriceYen);
+  assert.ok(sold);
+  assert.equal(sold.coins100, coinsBeforeSell + Math.round(targetItem.sellPriceYen / 100));
+  assert.equal(sold.everObtained[targetItem.id], true);
+  state = sold;
+
+  // Complete series check
+  for (const it of m0.items) {
+    state = completeCapsulePull(state, m0.id, it.id, MACHINES).state;
+  }
+  const prog = getMachineProgress(state, m0);
+  assert.equal(prog.complete, true);
+  assert.equal(prog.collected, m0.items.length);
+
+  // Refill restores exact drum count
+  state = refillMachineDrum(state, m0, undefined, () => 0.5);
+  assert.equal(state.drums[m0.id].length, 24);
+
+  // Serialize / deserialize roundtrip + graceful forward compatibility when removing a machine from save
+  const raw = serializeState(state);
+  const parsed = deserializeState(raw, 'ja', MACHINES);
+  assert.ok(parsed);
+  assert.equal(parsed.totalPulls, state.totalPulls);
+  assert.equal(parsed.everObtained[targetItem.id], true);
+
+  const partialRaw = JSON.parse(raw);
+  delete partialRaw.drums[MACHINES[1].id];
+  const migrated = deserializeState(JSON.stringify(partialRaw), 'zh-TW', MACHINES);
+  assert.ok(migrated);
+  assert.equal(migrated.drums[MACHINES[1].id].length, 24);
+});

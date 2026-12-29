@@ -1,0 +1,31 @@
+# Documentation Index / 文档索引
+
+<p>
+  <strong>English</strong> &nbsp;·&nbsp; <a href="#中文">简体中文</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="../README.md#english">README</a>
+</p>
+
+## English
+
+| Document | Summary |
+| --- | --- |
+| [DESIGN.md](DESIGN.md#english) | Core design pillars, dual-viewport layout, 2D physics drum, 360° crank curve, audio synthesizer, and save schema. |
+| [CONTENT_GUIDE.md](CONTENT_GUIDE.md#english) | Step-by-step guide to adding new machines, tuning `stockCount`, editing `zh-TW`/`ja` labels, or supplying custom PNG sprites. |
+| [ROADMAP.md](ROADMAP.md#english) | Planned lineup expansion (`#01`–`#04`) and post-v0.1 polish ideas. |
+
+---
+
+<p>
+  <a href="#english">English</a> &nbsp;·&nbsp; <strong>简体中文</strong>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="../README.md#中文">首页说明</a>
+</p>
+
+## 中文
+
+| 文档 | 内容摘要 |
+| --- | --- |
+| [DESIGN.md](DESIGN.md#中文) | 核心设计支柱、PC/手机双视口方案、2D 物理蛋仓、360° 旋钮阻力曲线、音频合成与存档结构。 |
+| [CONTENT_GUIDE.md](CONTENT_GUIDE.md#中文) | 新增机台、调整单仓数量 `stockCount`、编辑繁日文案及替换自定义 PNG 贴图的实操说明。 |
+| [ROADMAP.md](ROADMAP.md#中文) | 后续机台扩充（`#01`–`#04`）与版本打磨路线图。 |
