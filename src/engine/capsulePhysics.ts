@@ -22,6 +22,8 @@ export interface DrumSimulation {
   nextUid: number;
   /** Radius of each capsule in normalized dome space */
   capsuleRadius: number;
+  /** True when stack is fully at rest — prevents gravity creep, idle spin, and wasted CPU */
+  settled: boolean;
 }
 
 export interface DrumStepOptions {
@@ -32,9 +34,13 @@ export interface DrumStepOptions {
 }
 
 const GRAVITY = 2.65;
-const DAMPING = 0.965;
-const RESTITUTION = 0.34;
+const LINEAR_DAMPING = 0.92;
+const ANGULAR_DAMPING = 0.8;
+const RESTITUTION = 0.12;
 const BOUNDARY_RADIUS = 0.96;
+const SLEEP_LINEAR_X = 0.015;
+const SLEEP_LINEAR_Y = 0.02;
+const SLEEP_ANGULAR = 0.05;
 
 function seededOffset(idx: number): number {
   const s = Math.sin(idx * 12.9898 + 78.233) * 43758.5453;
@@ -56,6 +62,7 @@ export function createDrumSimulation(
     refillCooldown: 0,
     nextUid: 1,
     capsuleRadius,
+    settled: false,
   };
 
   for (let i = 0; i < remainingItemIds.length; i += 1) {
@@ -77,10 +84,16 @@ export function createDrumSimulation(
     });
   }
 
-  // Brief headless settle so capsules never spawn overlapping
-  for (let s = 0; s < 55; s += 1) {
+  // Thorough settle so capsules start completely motionless (zero idle spin or drift)
+  for (let s = 0; s < 120; s += 1) {
     stepDrumSimulation(sim, 1 / 60);
   }
+  for (const c of sim.capsules) {
+    c.vx = 0;
+    c.vy = 0;
+    c.va = 0;
+  }
+  sim.settled = true;
 
   return sim;
 }
@@ -94,6 +107,7 @@ export function startWaterfallRefill(
   sim.capsules = [];
   sim.pendingRefillIds = [...freshIds];
   sim.refillCooldown = 0;
+  sim.settled = false;
   sim.capsuleRadius = Math.max(0.145, Math.min(0.22, 0.96 / Math.sqrt(Math.max(freshIds.length, 1))));
   return freshIds;
 }
@@ -103,6 +117,22 @@ export function stepDrumSimulation(
   rawDt: number,
   options: DrumStepOptions = {},
 ): void {
+  const paddleAngle = options.paddleAngleRad ?? 0;
+  const paddleSpeed = options.paddleSpeed ?? 0;
+  const shakeImpulse = options.shakeImpulse ?? 0;
+
+  // Wake resting stack only when actively disturbed or refilling
+  if (
+    sim.pendingRefillIds.length > 0 ||
+    Math.abs(paddleSpeed) > 0.01 ||
+    shakeImpulse > 0
+  ) {
+    sim.settled = false;
+  }
+  if (sim.settled) {
+    return;
+  }
+
   const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
   // Waterfall refill cascade from top opening
@@ -129,10 +159,8 @@ export function stepDrumSimulation(
     }
   }
 
-  const paddleAngle = options.paddleAngleRad ?? 0;
-  const paddleSpeed = options.paddleSpeed ?? 0;
-  const shakeImpulse = options.shakeImpulse ?? 0;
   const list = sim.capsules;
+  const prevPos = list.map((c) => ({ x: c.x, y: c.y, angle: c.angle }));
 
   // Integrate velocity & gravity
   for (const c of list) {
@@ -153,9 +181,13 @@ export function stepDrumSimulation(
       c.va += paddleSpeed * 1.15 * distFactor;
     }
 
-    c.vx *= DAMPING;
-    c.vy *= DAMPING;
-    c.va *= 0.94;
+    c.vx *= LINEAR_DAMPING;
+    c.vy *= Math.abs(c.vy) < 0.18 ? 0.92 : 0.95;
+    c.va *= ANGULAR_DAMPING;
+
+    if (Math.abs(c.vx) < SLEEP_LINEAR_X) c.vx = 0;
+    if (Math.abs(c.vy) < SLEEP_LINEAR_Y) c.vy = 0;
+    if (Math.abs(c.va) < SLEEP_ANGULAR) c.va = 0;
 
     c.x += c.vx * dt;
     c.y += c.vy * dt;
@@ -187,15 +219,21 @@ export function stepDrumSimulation(
             const rvx = b.vx - a.vx;
             const rvy = b.vy - a.vy;
             const vn = rvx * nx + rvy * ny;
-            if (vn < 0) {
+            if (vn < -0.2) {
               const jImp = -(1 + RESTITUTION) * vn * 0.5;
               a.vx -= jImp * nx;
               a.vy -= jImp * ny;
               b.vx += jImp * nx;
               b.vy += jImp * ny;
               const tangentVel = -rvx * ny + rvy * nx;
-              a.va -= tangentVel * 0.4;
-              b.va += tangentVel * 0.4;
+              a.va -= tangentVel * 0.35;
+              b.va += tangentVel * 0.35;
+            } else if (vn < 0) {
+              const jImp = -vn * 0.5;
+              a.vx -= jImp * nx;
+              a.vy -= jImp * ny;
+              b.vx += jImp * nx;
+              b.vy += jImp * ny;
             }
           }
         }
@@ -223,12 +261,20 @@ export function stepDrumSimulation(
       const funnelFloor = 0.94 - c.radius - Math.abs(c.x) * 0.24;
       if (c.y > funnelFloor) {
         c.y = funnelFloor;
-        if (c.vy > 0) {
+        if (c.vy > 0.2) {
           c.vy = -c.vy * RESTITUTION;
+        } else {
+          c.vy = 0;
         }
-        // Slide gently toward chute mouth
-        c.vx -= Math.sign(c.x) * 0.04;
-        c.vx *= 0.92;
+        // Only slide gently toward chute mouth while actively moving or being churned
+        if (Math.abs(c.vx) >= 0.05 || Math.abs(paddleSpeed) > 0.01) {
+          c.vx -= Math.sign(c.x) * 0.03;
+          c.vx *= 0.88;
+        } else {
+          c.vx *= 0.78;
+          if (Math.abs(c.vx) < SLEEP_LINEAR_X) c.vx = 0;
+          c.va = 0;
+        }
       }
 
       // Rounded top corners of dome
@@ -250,6 +296,24 @@ export function stepDrumSimulation(
       }
     }
   }
+
+  // Final post-collision sleep snap + whole-stack sleep check so settled stacks remain dead still
+  let allSleeping = sim.pendingRefillIds.length === 0 && Math.abs(paddleSpeed) <= 0.01 && shakeImpulse <= 0;
+  for (let i = 0; i < list.length; i += 1) {
+    const c = list[i];
+    const moved = Math.hypot(c.x - prevPos[i].x, c.y - prevPos[i].y);
+    const turned = Math.abs(c.angle - prevPos[i].angle);
+    if (moved < 0.001 && turned < 0.002 && Math.abs(c.vx) < 0.06 && Math.abs(c.vy) < 0.08 && Math.abs(c.va) < 0.08) {
+      c.vx = 0;
+      c.vy = 0;
+      c.va = 0;
+    } else {
+      allSleeping = false;
+    }
+  }
+  if (allSleeping && list.length > 0) {
+    sim.settled = true;
+  }
 }
 
 /**
@@ -269,5 +333,6 @@ export function dispenseBottomCapsule(sim: DrumSimulation): PhysicalCapsule | nu
     }
   }
   const [removed] = sim.capsules.splice(bestIdx, 1);
+  sim.settled = false;
   return removed;
 }

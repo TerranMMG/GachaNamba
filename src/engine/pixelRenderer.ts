@@ -306,3 +306,182 @@ export function drawPixelAscii(
   }
   drawPass(0, 0, color);
 }
+
+export interface PixelTextOptions {
+  size: number;
+  color: string;
+  align?: 'left' | 'center' | 'right';
+  shadow?: string;
+  outline?: string;
+  bold?: boolean;
+}
+
+const CJK_FONT_STACK =
+  '"Hiragino Kaku Gothic ProN", "PingFang TC", "Noto Sans CJK TC", "Yu Gothic", "Microsoft JhengHei", "Meiryo", sans-serif';
+const pixelTextCache = new Map<string, HTMLCanvasElement>();
+const PIXEL_TEXT_CACHE_LIMIT = 400;
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16) || 255,
+      parseInt(clean[1] + clean[1], 16) || 255,
+      parseInt(clean[2] + clean[2], 16) || 255,
+    ];
+  }
+  if (clean.length >= 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16) || 0,
+      parseInt(clean.slice(2, 4), 16) || 0,
+      parseInt(clean.slice(4, 6), 16) || 0,
+    ];
+  }
+  return [255, 255, 255];
+}
+
+function rasterizePixelText(text: string, options: PixelTextOptions): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || !text) return null;
+  const size = Math.max(8, Math.round(options.size));
+  const bold = options.bold ?? false;
+  const outline = options.outline ?? '';
+  const shadow = options.shadow ?? '';
+  const key = `${text}|${size}|${options.color}|${bold ? 1 : 0}|${outline}|${shadow}`;
+
+  const cached = pixelTextCache.get(key);
+  if (cached) return cached;
+
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d');
+  if (!mctx) return null;
+
+  const font = `${bold ? '700 ' : ''}${size}px ${CJK_FONT_STACK}`;
+  mctx.font = font;
+  const pad = outline ? 2 : shadow ? 2 : 1;
+  const rawW = Math.ceil(mctx.measureText(text).width);
+  const cw = Math.max(4, rawW + pad * 2 + 2);
+  const ch = size + pad * 2 + 4;
+
+  const tmp = document.createElement('canvas');
+  tmp.width = cw;
+  tmp.height = ch;
+  const tctx = tmp.getContext('2d');
+  if (!tctx) return null;
+  tctx.font = font;
+  tctx.textBaseline = 'top';
+  tctx.fillStyle = '#ffffff';
+  tctx.fillText(text, pad, pad + 1);
+
+  const src = tctx.getImageData(0, 0, cw, ch);
+  const mask = new Uint8Array(cw * ch);
+  const threshold = bold ? 112 : 90;
+  for (let i = 0; i < cw * ch; i += 1) {
+    mask[i] = src.data[i * 4 + 3] >= threshold ? 1 : 0;
+  }
+
+  const out = document.createElement('canvas');
+  out.width = cw;
+  out.height = ch;
+  const octx = out.getContext('2d');
+  if (!octx) return null;
+  const dst = octx.createImageData(cw, ch);
+  const [cr, cg, cb] = hexToRgb(options.color);
+  const [sr, sg, sb] = shadow ? hexToRgb(shadow) : [0, 0, 0];
+  const [or, og, ob] = outline ? hexToRgb(outline) : [0, 0, 0];
+
+  const writePixel = (pxIdx: number, r: number, g: number, b: number): void => {
+    const off = pxIdx * 4;
+    dst.data[off] = r;
+    dst.data[off + 1] = g;
+    dst.data[off + 2] = b;
+    dst.data[off + 3] = 255;
+  };
+
+  // Optional 4-neighbor crisp pixel outline
+  if (outline) {
+    for (let y = 0; y < ch; y += 1) {
+      for (let x = 0; x < cw; x += 1) {
+        const i = y * cw + x;
+        if (mask[i]) continue;
+        const near =
+          (x > 0 && mask[i - 1]) ||
+          (x + 1 < cw && mask[i + 1]) ||
+          (y > 0 && mask[i - cw]) ||
+          (y + 1 < ch && mask[i + cw]);
+        if (near) writePixel(i, or, og, ob);
+      }
+    }
+  } else if (shadow) {
+    for (let y = 0; y < ch - 1; y += 1) {
+      for (let x = 0; x < cw - 1; x += 1) {
+        if (mask[y * cw + x] && !mask[(y + 1) * cw + (x + 1)]) {
+          writePixel((y + 1) * cw + (x + 1), sr, sg, sb);
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < cw * ch; i += 1) {
+    if (mask[i]) writePixel(i, cr, cg, cb);
+  }
+
+  octx.putImageData(dst, 0, 0);
+
+  if (pixelTextCache.size >= PIXEL_TEXT_CACHE_LIMIT) {
+    const oldestKey = pixelTextCache.keys().next().value;
+    if (oldestKey !== undefined) pixelTextCache.delete(oldestKey);
+  }
+  pixelTextCache.set(key, out);
+  return out;
+}
+
+/**
+ * Draws crisp 1-bit quantized pixel CJK / Kana / ASCII text directly onto a low-res pixel canvas.
+ */
+export function drawPixelText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  options: PixelTextOptions,
+): void {
+  const stamp = rasterizePixelText(text, options);
+  if (!stamp) return;
+  const align = options.align ?? 'left';
+  let drawX = Math.round(x);
+  if (align === 'center') drawX = Math.round(x - stamp.width / 2);
+  else if (align === 'right') drawX = Math.round(x - stamp.width);
+  const drawY = Math.round(y);
+  const prevSmooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(stamp, drawX, drawY);
+  ctx.imageSmoothingEnabled = prevSmooth;
+}
+
+export function drawCornerBrackets(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  arm = 5,
+  thick = 2,
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  // Top-left
+  fillPx(ctx, rx, ry, arm, thick, color);
+  fillPx(ctx, rx, ry, thick, arm, color);
+  // Top-right
+  fillPx(ctx, rx + rw - arm, ry, arm, thick, color);
+  fillPx(ctx, rx + rw - thick, ry, thick, arm, color);
+  // Bottom-left
+  fillPx(ctx, rx, ry + rh - thick, arm, thick, color);
+  fillPx(ctx, rx, ry + rh - arm, thick, arm, color);
+  // Bottom-right
+  fillPx(ctx, rx + rw - arm, ry + rh - thick, arm, thick, color);
+  fillPx(ctx, rx + rw - thick, ry + rh - arm, thick, arm, color);
+}

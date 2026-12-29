@@ -26,6 +26,8 @@ export interface GameState {
   totalPulls: number;
   /** Current physical capsule itemIds left in each machine's dome */
   drums: Record<string, string[]>;
+  /** Unopened capsule sitting inside a machine's dispense chute (prevents premature spoilers!) */
+  pendingCapsules: Record<string, string>;
   /** Current duplicate quantity owned (decremented when recycled via cashback) */
   inventory: Record<string, number>;
   /** Persistent booklet unlock record (never lost even after selling duplicates) */
@@ -95,6 +97,7 @@ export function createInitialState(
     coins100: 5,
     totalPulls: 0,
     drums,
+    pendingCapsules: {},
     inventory: {},
     everObtained: {},
     shelfBackdrop: 'wood',
@@ -120,6 +123,13 @@ export function reconcileState(
       nextDrums[m.id] = existing.filter((id) => typeof id === 'string' && validIds.has(id));
     }
   }
+  const nextPending: Record<string, string> = {};
+  for (const m of machines) {
+    const pendingId = state.pendingCapsules?.[m.id];
+    if (typeof pendingId === 'string' && m.items.some((it) => it.id === pendingId)) {
+      nextPending[m.id] = pendingId;
+    }
+  }
   const slots = Array<string | null>(SHELF_SLOT_COUNT).fill(null);
   for (let i = 0; i < SHELF_SLOT_COUNT; i += 1) {
     const v = state.shelfSlots[i];
@@ -128,6 +138,7 @@ export function reconcileState(
   return {
     ...state,
     drums: nextDrums,
+    pendingCapsules: nextPending,
     shelfSlots: slots,
   };
 }
@@ -174,22 +185,51 @@ export function getMachineProgress(
   };
 }
 
-export function completeCapsulePull(
+/**
+ * Removes a capsule from the machine dome and places it unopened in the dispense chute.
+ * Intentionally does NOT unlock booklet entries, inventory, or shelf slots until opened!
+ */
+export function dispenseCapsuleFromDrum(
   state: GameState,
   machineId: string,
   itemId: string,
-  machines: MachineDefinition[] = MACHINES,
-): PullOutcome {
-  const machine = machines.find((m) => m.id === machineId) ?? getMachineById(machineId);
-  const ownedBefore = state.inventory[itemId] ?? 0;
-  const isNew = !state.everObtained[itemId];
-  const wasComplete = machine ? getMachineProgress(state, machine).complete : false;
-
+): GameState {
   const currentDrum = state.drums[machineId] ? [...state.drums[machineId]] : [];
   const removeIdx = currentDrum.indexOf(itemId);
   if (removeIdx >= 0) {
     currentDrum.splice(removeIdx, 1);
   }
+  return {
+    ...state,
+    drums: {
+      ...state.drums,
+      [machineId]: currentDrum,
+    },
+    pendingCapsules: {
+      ...state.pendingCapsules,
+      [machineId]: itemId,
+    },
+  };
+}
+
+/**
+ * Cracks open the pending unopened capsule waiting in a machine's chute, recording the unlock & inventory.
+ */
+export function openPendingCapsule(
+  state: GameState,
+  machineId: string,
+  machines: MachineDefinition[] = MACHINES,
+): { itemId: string; outcome: PullOutcome } | null {
+  const itemId = state.pendingCapsules[machineId];
+  if (!itemId) return null;
+
+  const machine = machines.find((m) => m.id === machineId) ?? getMachineById(machineId);
+  const ownedBefore = state.inventory[itemId] ?? 0;
+  const isNew = !state.everObtained[itemId];
+  const wasComplete = machine ? getMachineProgress(state, machine).complete : false;
+
+  const nextPending = { ...state.pendingCapsules };
+  delete nextPending[machineId];
 
   const nextInventory = {
     ...state.inventory,
@@ -200,7 +240,7 @@ export function completeCapsulePull(
     [itemId]: true,
   };
 
-  // Auto-place first discovery onto the first open shelf slot for instant dopamine
+  // Auto-place first discovery onto the first open shelf slot after opening
   const nextSlots = [...state.shelfSlots];
   if (isNew && !nextSlots.includes(itemId)) {
     const openIdx = nextSlots.indexOf(null);
@@ -212,10 +252,7 @@ export function completeCapsulePull(
   const nextState: GameState = {
     ...state,
     totalPulls: state.totalPulls + 1,
-    drums: {
-      ...state.drums,
-      [machineId]: currentDrum,
-    },
+    pendingCapsules: nextPending,
     inventory: nextInventory,
     everObtained: nextEver,
     shelfSlots: nextSlots,
@@ -226,12 +263,29 @@ export function completeCapsulePull(
     : false;
 
   return {
-    state: nextState,
-    isNew,
-    ownedBefore,
-    ownedAfter: ownedBefore + 1,
-    completedSeries,
+    itemId,
+    outcome: {
+      state: nextState,
+      isNew,
+      ownedBefore,
+      ownedAfter: ownedBefore + 1,
+      completedSeries,
+    },
   };
+}
+
+/**
+ * Convenience helper combining dispense + open in one call.
+ */
+export function completeCapsulePull(
+  state: GameState,
+  machineId: string,
+  itemId: string,
+  machines: MachineDefinition[] = MACHINES,
+): PullOutcome {
+  const dispensed = dispenseCapsuleFromDrum(state, machineId, itemId);
+  const opened = openPendingCapsule(dispensed, machineId, machines);
+  return opened!.outcome;
 }
 
 export function sellDuplicateItem(
@@ -321,6 +375,10 @@ export function deserializeState(
       coins100: typeof parsed.coins100 === 'number' && parsed.coins100 >= 0 ? Math.floor(parsed.coins100) : base.coins100,
       totalPulls: typeof parsed.totalPulls === 'number' && parsed.totalPulls >= 0 ? Math.floor(parsed.totalPulls) : 0,
       drums: parsed.drums && typeof parsed.drums === 'object' ? (parsed.drums as Record<string, string[]>) : base.drums,
+      pendingCapsules:
+        parsed.pendingCapsules && typeof parsed.pendingCapsules === 'object'
+          ? (parsed.pendingCapsules as Record<string, string>)
+          : {},
       inventory: parsed.inventory && typeof parsed.inventory === 'object' ? (parsed.inventory as Record<string, number>) : {},
       everObtained: parsed.everObtained && typeof parsed.everObtained === 'object' ? (parsed.everObtained as Record<string, boolean>) : {},
       shelfBackdrop:

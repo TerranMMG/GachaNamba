@@ -174,7 +174,7 @@ export const m05SkeletonTech: MachineDefinition = {
     },
     {
       id: 'm05_aurora',
-      no: 'SP',
+      no: '07',
       rarity: 'SECRET',
       name: {
         zhTW: '極光夜光全透明主機',

@@ -174,7 +174,7 @@ export const m06NambaKissaten: MachineDefinition = {
     },
     {
       id: 'm06_gold_tako',
-      no: 'SP',
+      no: '07',
       rarity: 'SECRET',
       name: {
         zhTW: '純金章魚燒看板鑰匙圈',

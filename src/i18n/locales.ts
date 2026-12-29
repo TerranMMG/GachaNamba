@@ -1,7 +1,10 @@
 import type { CrtMode, LocaleCode, Rarity, ShelfBackdrop } from '../content/machines/schema.ts';
 
 export interface UiStrings {
+  pageTitle: string;
+  brandShort: string;
   appTitle: string;
+  appEraLine: string;
   appSubtitle: string;
   pressStart: string;
   pressStartHint: string;
@@ -10,8 +13,11 @@ export interface UiStrings {
   tabShelf: string;
   settings: string;
   freePlay: string;
+  freePlayChip: string;
   freePlayOn: string;
   freePlayOff: string;
+  langModeGroup: string;
+  saveGroup: string;
   eraLabel: string;
   weatherLabel: string;
   crtLabel: string;
@@ -19,6 +25,8 @@ export interface UiStrings {
   langToggle: string;
   sfxLabel: string;
   bgmLabel: string;
+  toggleOn: string;
+  toggleOff: string;
   exportSave: string;
   importSave: string;
   resetSave: string;
@@ -45,11 +53,13 @@ export interface UiStrings {
   crankHint: string;
   holdToTurnBtn: string;
   jamAlert: string;
+  jamClearedToast: string;
   tapToUnjamBtn: string;
   needCoinsHint: string;
   goChangerBtn: string;
   openFlapBtn: string;
   popCapsuleBtn: string;
+  pendingResumeHint: string;
   pullAgainBtn: string;
   keepBtn: string;
   sellDupBtn: (yen: number) => string;
@@ -77,35 +87,66 @@ export interface UiStrings {
   stationChanger: string;
   stationSoon: string;
   noOwnedForShelf: string;
-  billsUnit: (n: number) => string;
-  coinsUnit: (n: number) => string;
+  stepLabels: [string, string, string, string];
+  shopHoverHint: string;
+  shopEnterBtn: (code: string, price: number) => string;
+  signShopTitle: string;
+  signEraSub: Record<'1985' | '1992' | '1998', string>;
+  canvasChanger: string;
+  canvasChangerSub: string;
+  canvasTopUp: string;
+  canvasBin: string;
+  canvasSoon: string;
+  canvasSoonSub: string;
+  canvasCoinOnly: string;
+  canvasReturnBtn: string;
+  canvasTurn: string;
+  canvasPush: string;
+  canvasTake: string;
+  canvasPop: string;
+  canvasSoldOut: string;
+  canvasLowStock: string;
+  canvasLineupTitle: string;
+  canvasAllDone: string;
+  canvasSetWord: string;
+  canvasStockWord: string;
+  canvasFlagPopular: string;
+  canvasFlagNew: string;
 }
 
 const ZH_TW: UiStrings = {
-  appTitle: 'GACHA NAMBA 82-99',
-  appSubtitle: '大阪難波・日本橋電氣街 扭蛋模擬器',
-  pressStart: '點擊入店 / PRESS START',
-  pressStartHint: '零課金・真物理蛋倉・PC＆手機雙端對應',
-  tabStreet: '街角',
+  pageTitle: '難波扭蛋館 82-99',
+  brandShort: '難波扭蛋館',
+  appTitle: '難波扭蛋館 82-99',
+  appEraLine: '1982–1999 · 大阪難波日本橋',
+  appSubtitle: '日本橋電氣街 扭蛋專門店模擬器',
+  pressStart: '點擊入店',
+  pressStartHint: '零課金・真物理蛋倉・電腦＆手機雙端對應',
+  tabStreet: '店內',
   tabBooklet: '蛋紙圖鑑',
   tabShelf: '展示棚',
   settings: '設定',
-  freePlay: 'FREE PLAY',
-  freePlayOn: 'FREE PLAY 開啟',
+  freePlay: '無限投幣',
+  freePlayChip: '無限投幣 ∞',
+  freePlayOn: '無限投幣：開',
   freePlayOff: '一般投幣模式',
-  eraLabel: '年代',
-  weatherLabel: '天氣',
+  langModeGroup: '語言與模式',
+  saveGroup: '存檔管理',
+  eraLabel: '年代氛圍',
+  weatherLabel: '窗外天氣',
   crtLabel: '螢幕濾鏡',
   audioLabel: '聲音',
   langToggle: '日本語',
-  sfxLabel: '音效 SFX',
-  bgmLabel: '音樂 BGM',
+  sfxLabel: '音效',
+  bgmLabel: '背景音樂',
+  toggleOn: '開',
+  toggleOff: '關',
   exportSave: '匯出存檔',
   importSave: '匯入存檔',
   resetSave: '重置存檔',
   resetConfirm: '確定要清空所有扭蛋收藏與進度嗎？',
   close: '關閉',
-  backToStreet: '回街角',
+  backToStreet: '回店內',
   changerTitle: '両替機（換幣機）',
   changerHint: '¥1000 紙鈔 → 嘩啦啦 10 枚 ¥100 硬幣',
   exchangeBtn: '換幣 ¥1000→10枚',
@@ -115,32 +156,34 @@ const ZH_TW: UiStrings = {
   emptyBinLabel: '空蛋殼回收箱',
   emptyBinToast: '喀啦喀啦！空蛋殼已投進回收箱',
   comingSoonTitle: '調整中（準備中）',
-  comingSoonDesc: '預留擴展槽位，可隨時於 src/content/machines/ 新增機台！',
+  comingSoonDesc: '預留擴展機位，後續可隨時新增系列！',
   stockLeft: (left, total) => `剩餘 ${left}/${total}`,
   lowStock: '所剩無幾！',
-  soldOut: '已售完 SOLD OUT',
-  insertCoinBtn: (needed, price) => `投幣 ¥100 (${price - needed}/${price})`,
-  freeUnlockBtn: 'FREE PLAY 解鎖旋鈕',
-  coinRejected: '哎呀，舊硬幣退幣了！按撥桿重新投入',
-  returnLeverBtn: '壓返卻撥桿重投',
+  soldOut: '已售完',
+  insertCoinBtn: (needed, price) => `投幣 ¥100（${price - needed}/${price}）`,
+  freeUnlockBtn: '直接解鎖旋鈕',
+  coinRejected: '舊硬幣退幣了！請按「返却」按鈕重投',
+  returnLeverBtn: '按返却重投',
   crankHint: '順時針轉動旋鈕（拖曳 / 滾輪 / 長按）',
   holdToTurnBtn: '按住旋轉',
-  jamAlert: '微微卡蛋！輕拍機身右側就能震落',
+  jamAlert: '微微卡蛋！輕拍機身就能震落',
+  jamClearedToast: '喀啦！已排除卡蛋',
   tapToUnjamBtn: '輕拍機身！',
-  needCoinsHint: '硬幣不足！點這裡一鍵換幣或開 FREE PLAY',
-  goChangerBtn: '回両替機',
+  needCoinsHint: '硬幣不足！請先換幣或開啟無限投幣',
+  goChangerBtn: '去両替機',
   openFlapBtn: '推開擋板取蛋！',
   popCapsuleBtn: '點擊掰開蛋殼！',
+  pendingResumeHint: '取出口還有 1 顆未拆封的扭蛋喔！',
   pullAgainBtn: '再扭一次！',
   keepBtn: '收進收藏',
   sellDupBtn: (yen) => `重覆即換金 +¥${yen}`,
   soldToast: (yen) => `已換金 +¥${yen}！`,
-  refillBtn: (total) => `店員補充（${total}顆瀑布補貨）`,
+  refillBtn: (total) => `店員補充（${total}顆補貨）`,
   refillingHint: '喀啦喀啦補貨中…',
-  newStamp: 'NEW!!',
+  newStamp: '新入手！',
   dupBadge: (owned) => `已持有 ×${owned}`,
-  bookletTitle: '折疊蛋紙圖鑑（ミニブック）',
-  completeStamp: 'COMPLETE!!',
+  bookletTitle: '折疊蛋紙圖鑑',
+  completeStamp: '全套集齊！',
   lockedName: '？？？',
   ownedCount: (n) => `×${n}`,
   stockOdds: (stock, total) => `單倉 ${stock}/${total}`,
@@ -152,12 +195,12 @@ const ZH_TW: UiStrings = {
   shelfBackdrops: {
     wood: '昭和木架',
     acrylic: '透明壓克力',
-    crt_desk: 'CRT 電腦桌',
+    crt_desk: '映像管電腦桌',
   },
   crtNames: {
-    raw: 'RAW PIXEL',
-    trinitron: '1988 TRINITRON',
-    astro: '1995 ASTRO CITY',
+    raw: '純淨像素',
+    trinitron: '88 映像管',
+    astro: '95 街機框',
   },
   rarityNames: {
     N: '普通',
@@ -171,35 +214,70 @@ const ZH_TW: UiStrings = {
   stationChanger: '両替機',
   stationSoon: '調整中',
   noOwnedForShelf: '還沒有扭蛋喔，先去轉一顆吧！',
-  billsUnit: (n) => `${n}張`,
-  coinsUnit: (n) => `${n}枚`,
+  stepLabels: ['① 投幣', '② 旋轉', '③ 取蛋', '④ 開封'],
+  shopHoverHint: '點選機台即可拉近遊玩，右側有空殼回收箱',
+  shopEnterBtn: (code, price) => `進入 ${code}（¥${price}）`,
+  signShopTitle: '難波扭蛋館',
+  signEraSub: {
+    '1985': '昭和電氣街',
+    '1992': '黃金電氣街',
+    '1998': '世紀末電氣街',
+  },
+  canvasChanger: '両替機',
+  canvasChangerSub: '千→百円',
+  canvasTopUp: '領零用錢',
+  canvasBin: '空殼回收',
+  canvasSoon: '調整中',
+  canvasSoonSub: '近日入荷',
+  canvasCoinOnly: '百円専用',
+  canvasReturnBtn: '返却',
+  canvasTurn: '旋轉',
+  canvasPush: '押す',
+  canvasTake: '點此取蛋',
+  canvasPop: '點擊掰開蛋殼',
+  canvasSoldOut: '已售完',
+  canvasLowStock: '剩',
+  canvasLineupTitle: '本機台陣容',
+  canvasAllDone: '全套集齊',
+  canvasSetWord: '進度',
+  canvasStockWord: '剩餘',
+  canvasFlagPopular: '人氣！',
+  canvasFlagNew: '新入荷！',
 };
 
 const JA: UiStrings = {
-  appTitle: 'GACHA NAMBA 82-99',
-  appSubtitle: '大阪難波・日本橋でんでんタウン ガチャシミュレーター',
-  pressStart: 'タップして入店 / PRESS START',
+  pageTitle: 'ガチャ難波 82-99',
+  brandShort: 'ガチャ難波',
+  appTitle: 'ガチャ難波 82-99',
+  appEraLine: '1982–1999 · 大阪難波日本橋',
+  appSubtitle: 'でんでんタウン ガチャ専門店シミュレーター',
+  pressStart: 'タップして入店',
   pressStartHint: '完全無料・物理ドラム再現・PC＆スマホ対応',
-  tabStreet: '路地裏',
+  tabStreet: '店内',
   tabBooklet: 'ミニブック',
   tabShelf: 'マイ棚',
   settings: '設定',
-  freePlay: 'FREE PLAY',
-  freePlayOn: 'FREE PLAY 中',
+  freePlay: 'フリープレイ',
+  freePlayChip: 'フリー ∞',
+  freePlayOn: 'フリープレイ：入',
   freePlayOff: '通常コイン式',
-  eraLabel: '時代',
-  weatherLabel: '天気',
+  langModeGroup: '言語・モード',
+  saveGroup: 'セーブ管理',
+  eraLabel: '時代ムード',
+  weatherLabel: '外の天気',
   crtLabel: '画面モード',
   audioLabel: 'サウンド',
   langToggle: '繁體中文',
-  sfxLabel: '効果音 SFX',
-  bgmLabel: 'BGM',
+  sfxLabel: '効果音',
+  bgmLabel: '音楽',
+  toggleOn: '入',
+  toggleOff: '切',
   exportSave: 'セーブ出力',
   importSave: 'セーブ読込',
   resetSave: '初期化',
   resetConfirm: 'コレクションとセーブデータをすべて初期化しますか？',
   close: '閉じる',
-  backToStreet: '街角へ',
+  backToStreet: '店内へ',
   changerTitle: '両替機',
   changerHint: '¥1000 紙幣 → ¥100 硬貨 10枚に両替',
   exchangeBtn: '両替 ¥1000→10枚',
@@ -207,34 +285,36 @@ const JA: UiStrings = {
   topUpToast: 'お小遣い +¥3,000 を受け取った！',
   exchangeToast: '¥100 硬貨が 10枚 ジャラジャラ！',
   emptyBinLabel: '空カプセル回収BOX',
-  emptyBinToast: 'カラカラッ！空カプセルを回収BOXへ投入',
+  emptyBinToast: 'カラカラッ！空カプセルを回収箱へ投入',
   comingSoonTitle: '調整中（準備中）',
-  comingSoonDesc: '拡張用スロットです。src/content/machines/ に追加できます。',
+  comingSoonDesc: '拡張用スロットです。今後の追加をお楽しみに！',
   stockLeft: (left, total) => `残 ${left}/${total}`,
   lowStock: '残りわずか！',
-  soldOut: 'SOLD OUT',
-  insertCoinBtn: (needed, price) => `コイン投入 ¥100 (${price - needed}/${price})`,
-  freeUnlockBtn: 'FREE PLAY ロック解除',
-  coinRejected: 'おっと、硬貨が戻ってきた！返却レバーで再投入',
-  returnLeverBtn: '返却レバーを押す',
+  soldOut: 'うりきれ',
+  insertCoinBtn: (needed, price) => `コイン投入 ¥100（${price - needed}/${price}）`,
+  freeUnlockBtn: 'ロック解除して回す',
+  coinRejected: '硬貨が戻ってきた！「返却」ボタンで再投入',
+  returnLeverBtn: '返却ボタンを押す',
   crankHint: '時計回りにハンドルを回そう（ドラッグ / ホイール / 長押し）',
   holdToTurnBtn: '長押しで回す',
-  jamAlert: '少し引っかかった！本体をトントン叩こう',
-  tapToUnjamBtn: '本体をトントン！',
-  needCoinsHint: 'コイン不足！両替するか FREE PLAY をオンにしよう',
+  jamAlert: '少し引っかかった！本体を軽くトントンしよう',
+  jamClearedToast: 'カチッ！引っかかり解消',
+  tapToUnjamBtn: '軽くトントン！',
+  needCoinsHint: 'コイン不足！両替するかフリープレイを入にしてね',
   goChangerBtn: '両替機へ',
   openFlapBtn: 'フタを押して取り出す！',
   popCapsuleBtn: 'タップでパカッと開封！',
+  pendingResumeHint: '取出口に未開封カプセルが残っています！',
   pullAgainBtn: 'もう一回！',
   keepBtn: 'コレクションへ',
   sellDupBtn: (yen) => `ダブり買取 +¥${yen}`,
   soldToast: (yen) => `買取成立 +¥${yen}！`,
-  refillBtn: (total) => `店員補充（${total}個ガラガラ補給）`,
+  refillBtn: (total) => `店員補充（${total}個補給）`,
   refillingHint: '補充中…',
-  newStamp: 'NEW!!',
+  newStamp: '初ゲット！',
   dupBadge: (owned) => `所持 ×${owned}`,
   bookletTitle: 'ミニブック図鑑',
-  completeStamp: 'コンプリート!!',
+  completeStamp: 'コンプリート！',
   lockedName: '？？？',
   ownedCount: (n) => `×${n}`,
   stockOdds: (stock, total) => `封入 ${stock}/${total}`,
@@ -246,12 +326,12 @@ const JA: UiStrings = {
   shelfBackdrops: {
     wood: '昭和木製ラック',
     acrylic: 'アクリルひな壇',
-    crt_desk: 'CRTデスク',
+    crt_desk: 'ブラウン管デスク',
   },
   crtNames: {
-    raw: 'RAW PIXEL',
-    trinitron: '1988 TRINITRON',
-    astro: '1995 ASTRO CITY',
+    raw: 'ドット原画',
+    trinitron: '88 トリニトロン',
+    astro: '95 アストロ',
   },
   rarityNames: {
     N: 'ノーマル',
@@ -265,8 +345,35 @@ const JA: UiStrings = {
   stationChanger: '両替機',
   stationSoon: '調整中',
   noOwnedForShelf: 'まだアイテムがありません。ガチャを回そう！',
-  billsUnit: (n) => `${n}枚`,
-  coinsUnit: (n) => `${n}枚`,
+  stepLabels: ['① コイン', '② 回す', '③ 取出', '④ 開封'],
+  shopHoverHint: 'マシンを選んでアップで遊べます（右端に回収箱）',
+  shopEnterBtn: (code, price) => `${code} で遊ぶ（¥${price}）`,
+  signShopTitle: 'ガチャ難波',
+  signEraSub: {
+    '1985': '昭和でんでんタウン',
+    '1992': '黄金でんでんタウン',
+    '1998': '世紀末でんでんタウン',
+  },
+  canvasChanger: '両替機',
+  canvasChangerSub: '千→百円',
+  canvasTopUp: 'お小遣い',
+  canvasBin: '空カプセル',
+  canvasSoon: '調整中',
+  canvasSoonSub: '近日入荷',
+  canvasCoinOnly: '百円専用',
+  canvasReturnBtn: '返却',
+  canvasTurn: '回す',
+  canvasPush: '押す',
+  canvasTake: '取り出す',
+  canvasPop: 'タップで開封',
+  canvasSoldOut: 'うりきれ',
+  canvasLowStock: '残',
+  canvasLineupTitle: 'ラインナップ',
+  canvasAllDone: 'コンプ！',
+  canvasSetWord: '図鑑',
+  canvasStockWord: '残',
+  canvasFlagPopular: '人気！',
+  canvasFlagNew: '新入荷！',
 };
 
 export function detectDefaultLocale(): LocaleCode {

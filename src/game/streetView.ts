@@ -5,6 +5,7 @@ import type { MachineDefinition } from '../content/machines/schema.ts';
 import type { DrumSimulation } from '../engine/capsulePhysics.ts';
 import {
   drawBevelBox,
+  drawCornerBrackets,
   drawDitherRect,
   drawPixelAscii,
   drawPixelBill,
@@ -12,8 +13,10 @@ import {
   drawPixelCircle,
   drawPixelCoin,
   drawPixelSparkle,
+  drawPixelText,
   fillPx,
 } from '../engine/pixelRenderer.ts';
+import { getStrings } from '../i18n/locales.ts';
 import { getMachineProgress } from './state.ts';
 import type { GameState } from './state.ts';
 
@@ -22,7 +25,6 @@ export type StationKind = 'changer' | 'machine' | 'soon' | 'bin';
 export interface StreetStation {
   kind: StationKind;
   id: string;
-  label: string;
   machine?: MachineDefinition;
   x: number;
   y: number;
@@ -48,12 +50,12 @@ export class StreetViewRenderer {
   targetCameraX = 0;
 
   constructor() {
-    for (let i = 0; i < 42; i += 1) {
+    for (let i = 0; i < 24; i += 1) {
       this.rainDrops.push({
-        x: Math.random() * 520,
-        y: Math.random() * 480,
-        speed: 180 + Math.random() * 140,
-        len: 7 + Math.floor(Math.random() * 6),
+        x: Math.random() * 140,
+        y: Math.random() * 180,
+        speed: 140 + Math.random() * 90,
+        len: 5 + Math.floor(Math.random() * 4),
       });
     }
   }
@@ -62,41 +64,46 @@ export class StreetViewRenderer {
     return this.stations;
   }
 
-  getStationCount(): number {
-    return 2 + MACHINES.length; // changer + machines + comingSoon (+ recycle bin right edge on PC)
+  getStationById(id: string | null): StreetStation | null {
+    if (!id) return null;
+    return this.stations.find((st) => st.id === id) ?? null;
+  }
+
+  getHoveredStation(): StreetStation | null {
+    return this.getStationById(this.hoveredId);
   }
 
   triggerBillExchangeAnim(changerCenterX: number, trayY: number): void {
     this.billAnim = 0.85;
     for (let i = 0; i < 10; i += 1) {
       this.coinBurst.push({
-        x: changerCenterX + (Math.random() - 0.5) * 16,
+        x: changerCenterX + (Math.random() - 0.5) * 14,
         y: trayY,
-        vx: (Math.random() - 0.5) * 48,
-        vy: -32 - Math.random() * 42,
-        life: 0.65 + Math.random() * 0.25,
+        vx: (Math.random() - 0.5) * 44,
+        vy: -28 - Math.random() * 34,
+        life: 0.6 + Math.random() * 0.25,
       });
     }
   }
 
   triggerBinBounce(): void {
-    this.binBounce = 0.35;
+    this.binBounce = 0.28;
   }
 
   setHover(id: string | null): void {
     this.hoveredId = id;
   }
 
-  update(dt: number, mobileMode: boolean, width: number): void {
+  update(dt: number, mobileMode: boolean): void {
     if (this.billAnim > 0) this.billAnim = Math.max(0, this.billAnim - dt);
     if (this.binBounce > 0) this.binBounce = Math.max(0, this.binBounce - dt);
 
     for (const drop of this.rainDrops) {
       drop.y += drop.speed * dt;
       drop.x -= drop.speed * 0.14 * dt;
-      if (drop.y > 490) {
-        drop.y = -12;
-        drop.x = Math.random() * (width + 80);
+      if (drop.y > 190) {
+        drop.y = -8;
+        drop.x = Math.random() * 130;
       }
     }
 
@@ -117,37 +124,34 @@ export class StreetViewRenderer {
     }
   }
 
-  /**
-   * Computes station hitboxes in logical canvas coordinates.
-   */
   private layoutStations(width: number, height: number, mobile: boolean): StreetStation[] {
     const stations: StreetStation[] = [];
     if (mobile) {
-      // Mobile portrait (270×480): generously sized carousel stations
-      const floorY = height - 92;
-      const spacing = 190;
-      const originX = Math.round(width / 2 - 64 - this.cameraX);
+      // Mobile portrait (270×480): smooth horizontal aisle carousel of 2-tier racks
+      const floorY = height - 66;
+      const spacing = 186;
+      const originX = Math.round(width / 2 - 58 - this.cameraX);
 
+      // Station 0: Indoor coin exchanger
       stations.push({
         kind: 'changer',
         id: 'changer',
-        label: '¥1000',
-        x: originX + 12,
-        y: floorY - 196,
-        w: 104,
-        h: 196,
+        x: originX + 18,
+        y: floorY - 226,
+        w: 80,
+        h: 226,
       });
 
+      // Stations 1..N: 2-tier modular columns with playable machine at eye level
       MACHINES.forEach((m, idx) => {
         stations.push({
           kind: 'machine',
           id: m.id,
-          label: m.code,
           machine: m,
-          x: originX + spacing * (idx + 1) + 4,
-          y: floorY - 224,
-          w: 120,
-          h: 224,
+          x: originX + spacing * (idx + 1) - 4,
+          y: floorY - 196,
+          w: 124,
+          h: 184,
         });
       });
 
@@ -155,72 +159,70 @@ export class StreetViewRenderer {
       stations.push({
         kind: 'soon',
         id: 'soon',
-        label: 'SOON',
-        x: originX + spacing * soonIdx + 8,
-        y: floorY - 216,
-        w: 112,
-        h: 216,
+        x: originX + spacing * soonIdx - 2,
+        y: floorY - 196,
+        w: 118,
+        h: 184,
       });
 
       stations.push({
         kind: 'bin',
         id: 'bin',
-        label: 'BOX',
         x: originX + spacing * soonIdx + 128,
-        y: floorY - 96,
-        w: 58,
-        h: 96,
+        y: floorY - 134,
+        w: 50,
+        h: 134,
       });
     } else {
-      // PC landscape (480×270): full scenic Den Den Town storefront in one glance
-      const floorY = 230;
+      // PC landscape (480×270): authentic indoor aisle wall with window on left, changer, 2-tier racks, and transparent bin
+      const floorY = 232;
       const count = MACHINES.length;
-      const machineW = count <= 3 ? 82 : Math.max(58, Math.floor(250 / count));
-      const gap = count <= 3 ? 16 : 8;
+      const colW = count <= 3 ? 76 : Math.max(54, Math.floor(236 / count));
+      const gap = count <= 3 ? 10 : 6;
 
+      // Slim indoor bill exchanger next to entrance glass
       stations.push({
         kind: 'changer',
         id: 'changer',
-        label: '¥1000',
-        x: 26,
-        y: floorY - 122,
-        w: 62,
-        h: 122,
+        x: 88,
+        y: floorY - 138,
+        w: 52,
+        h: 138,
       });
 
-      let cursorX = 108;
+      // Playable eye-level bays inside 2-tier stacked racks
+      let cursorX = 148;
       for (const m of MACHINES) {
         stations.push({
           kind: 'machine',
           id: m.id,
-          label: m.code,
           machine: m,
           x: cursorX,
-          y: floorY - 138,
-          w: machineW,
-          h: 138,
+          y: floorY - 108,
+          w: colW,
+          h: 98,
         });
-        cursorX += machineW + gap;
+        cursorX += colW + gap;
       }
 
+      // Expansion 2-tier column ("調整中")
       stations.push({
         kind: 'soon',
         id: 'soon',
-        label: 'SOON',
-        x: Math.min(346, cursorX),
-        y: floorY - 134,
-        w: 76,
-        h: 134,
+        x: Math.min(342, cursorX),
+        y: floorY - 108,
+        w: 72,
+        h: 98,
       });
 
+      // Tall transparent cylindrical capsule recycle bin on right
       stations.push({
         kind: 'bin',
         id: 'bin',
-        label: 'BOX',
-        x: 430,
-        y: floorY - 64,
-        w: 36,
-        h: 64,
+        x: 422,
+        y: floorY - 94,
+        w: 50,
+        h: 94,
       });
     }
     this.stations = stations;
@@ -228,7 +230,7 @@ export class StreetViewRenderer {
   }
 
   getMobileSnapOffset(stationIndex: number): number {
-    return stationIndex * 190;
+    return stationIndex * 186;
   }
 
   hitTest(lx: number, ly: number): StreetStation | null {
@@ -252,144 +254,194 @@ export class StreetViewRenderer {
   ): void {
     const era = ERAS[state.era];
     const weather = WEATHERS[state.weather];
-    const floorY = mobile ? height - 92 : 230;
-    const awningH = mobile ? 92 : 52;
+    const s = getStrings(state.locale);
+    const floorY = mobile ? height - 66 : 232;
+    const ceilH = mobile ? 66 : 42;
 
-    // 1. Sky backdrop strip behind roof gap
-    drawDitherRect(ctx, 0, 0, width, awningH + 8, weather.skyTop, weather.skyBottom, 2);
+    // ── 1. Bright Indoor Shop Ceiling & Fluorescent Tube Grid ─────────
+    const wallBase = state.era === '1985' ? '#e8dcc5' : state.era === '1992' ? '#d9dff0' : '#e4eef7';
+    const wallShade = state.era === '1985' ? '#ccb797' : state.era === '1992' ? '#b8c3de' : '#c4d4e6';
+    const ceilTop = state.era === '1985' ? '#634f3d' : state.era === '1992' ? '#2c274f' : '#2f4159';
+    const ceilBot = state.era === '1985' ? '#8c7258' : state.era === '1992' ? '#453e75' : '#496385';
 
-    // Subtle stars on rain_night
-    if (state.weather === 'rain_night') {
-      for (let i = 0; i < 12; i += 1) {
-        const sx = (i * 47 + 19) % width;
-        const sy = (i * 23 + 7) % (awningH - 12);
-        if (Math.sin(timeSec * 2 + i) > -0.2) {
-          fillPx(ctx, sx, sy, 1, 1, '#dbe8ff');
-        }
-      }
-    }
-
-    // 2. Storefront tiled wall & nostalgic wood molding
-    drawDitherRect(ctx, 0, awningH, width, floorY - awningH, era.wallTop, era.wallMid, 2);
-    // Tile seams
-    ctx.fillStyle = era.wallLow;
-    for (let y = awningH + 14; y < floorY; y += 16) {
-      ctx.fillRect(0, y, width, 1);
-    }
-    for (let x = 0; x < width; x += 24) {
-      ctx.fillRect(x, awningH, 1, floorY - awningH);
-    }
-    // Lower wainscot band
-    fillPx(ctx, 0, floorY - 38, width, 38, era.wallLow);
-    fillPx(ctx, 0, floorY - 40, width, 2, era.trim);
-
-    // 3. Fluorescent ceiling bar with authentic Osaka 60Hz subtle flicker
-    const flicker = Math.sin(timeSec * 23) * Math.sin(timeSec * 7.3) > 0.88 ? 0.55 : 1;
-    fillPx(ctx, 0, awningH - 10, width, 14, '#1a152e');
-    fillPx(ctx, 0, awningH - 8, width, 4, era.trim);
-    // Signboard marquee
-    const signW = mobile ? 236 : 244;
-    const signX = Math.round((width - signW) / 2);
-    const signY = mobile ? 22 : 8;
-    const signH = mobile ? 50 : 34;
-    drawBevelBox(ctx, signX, signY, signW, signH, era.signBg, era.signBorder, '#120b1f', '#0d0917');
-    // Glowing bulbs running along signboard edge
-    for (let bx = signX + 6; bx < signX + signW - 4; bx += 14) {
-      const lit = (Math.floor(timeSec * 4) + Math.floor(bx / 14)) % 3 !== 0;
-      fillPx(ctx, bx, signY + 2, 2, 2, lit ? era.signBorder : '#4d4166');
-      fillPx(ctx, bx, signY + signH - 4, 2, 2, lit ? era.signBorder : '#4d4166');
-    }
-    drawPixelAscii(
-      ctx,
-      'GACHA NAMBA',
-      Math.round(width / 2),
-      signY + (mobile ? 12 : 8),
-      era.signText,
-      mobile ? 2 : 2,
-      'center',
-      '#140b24',
-    );
-    drawPixelAscii(
-      ctx,
-      `${era.yearRange} DEN-DEN TOWN`,
-      Math.round(width / 2),
-      signY + (mobile ? 32 : 23),
-      era.signSub,
-      1,
-      'center',
-    );
-
-    // Fluorescent tube under awning
-    fillPx(ctx, 20, awningH + 2, width - 40, 3, '#2d2945');
+    drawDitherRect(ctx, 0, 0, width, ceilH, ceilTop, ceilBot, 2);
+    // Perspective recessed ceiling lighting bars
+    const flicker = Math.sin(timeSec * 29) * Math.sin(timeSec * 8.1) > 0.92 ? 0.72 : 1;
     ctx.globalAlpha = flicker;
-    fillPx(ctx, 24, awningH + 3, width - 48, 2, era.lampColor);
-    ctx.fillStyle = era.lampGlow;
-    ctx.fillRect(0, awningH + 5, width, 42);
+    for (let lx = 26; lx < width - 20; lx += mobile ? 108 : 112) {
+      drawBevelBox(ctx, lx, ceilH - 12, mobile ? 76 : 68, 6, '#ffffff', '#ffffff', '#cfd8e8', '#2a243d');
+      ctx.fillStyle = era.lampGlow;
+      ctx.fillRect(lx - 6, ceilH - 6, (mobile ? 76 : 68) + 12, 16);
+    }
     ctx.globalAlpha = 1;
 
-    // 4. Alley wet asphalt pavement
-    drawDitherRect(ctx, 0, floorY, width, height - floorY, era.floorTop, era.floorBot, 2);
-    fillPx(ctx, 0, floorY, width, 2, '#120e24');
-    // Subtle Japanese tactile paving yellow strip
-    fillPx(ctx, 0, floorY + 8, width, 4, '#6e5c35');
-    for (let x = 2; x < width; x += 8) {
-      fillPx(ctx, x, floorY + 9, 5, 2, '#a38945');
+    // ── 2. Indoor Shop Back Wall & Subtle Recessed Aisle Depth ────────
+    drawDitherRect(ctx, 0, ceilH, width, floorY - ceilH, wallBase, wallShade, 2);
+    // Subtle vertical wall paneling seams
+    ctx.fillStyle = 'rgba(40, 32, 62, 0.10)';
+    for (let x = 0; x < width; x += 28) {
+      ctx.fillRect(x, ceilH, 1, floorY - ceilH);
     }
 
-    // 5. Render interactive stations
+    // ── 3. Glass Storefront Window Looking Out to Namba Alley Weather ──
+    const win = mobile
+      ? { x: -20 + Math.round(-this.cameraX * 0.25), y: ceilH + 34, w: 66, h: 170 }
+      : { x: 8, y: ceilH + 14, w: 72, h: floorY - ceilH - 26 };
+    if (win.x + win.w > 0 && win.x < width) {
+      this.drawStorefrontWindow(ctx, win.x, win.y, win.w, win.h, state, timeSec);
+    }
+
+    // ── 4. Overhead Hanging Shop Signboard (100% Localized CJK/Kana) ──
+    const signW = mobile ? 204 : 210;
+    const signX = Math.round((width - signW) / 2);
+    const signY = mobile ? 8 : 5;
+    const signH = mobile ? 44 : 30;
+    // Hanging rods
+    fillPx(ctx, signX + 18, 0, 2, signY, '#1c182e');
+    fillPx(ctx, signX + signW - 20, 0, 2, signY, '#1c182e');
+    drawBevelBox(ctx, signX, signY, signW, signH, era.signBg, era.signBorder, '#120b1f', '#0d0917');
+    drawPixelText(ctx, s.signShopTitle, Math.round(width / 2), signY + (mobile ? 6 : 3), {
+      size: mobile ? 14 : 13,
+      color: era.signText,
+      align: 'center',
+      shadow: '#140b24',
+      bold: true,
+    });
+    drawPixelText(ctx, `${era.yearRange} ${s.signEraSub[state.era]}`, Math.round(width / 2), signY + (mobile ? 26 : 18), {
+      size: mobile ? 9 : 8,
+      color: era.signSub,
+      align: 'center',
+    });
+
+    // Small colorful hanging aisle POP flags inside shop ceiling
+    if (!mobile) {
+      this.drawHangingFlag(ctx, 184, ceilH + 2, '#e83e6c', s.canvasFlagPopular, '#fff9d6');
+      this.drawHangingFlag(ctx, 276, ceilH + 2, '#1f9e8e', s.canvasFlagNew, '#ffffff');
+    } else {
+      this.drawHangingFlag(ctx, width - 58, ceilH + 4, '#e83e6c', s.canvasFlagPopular, '#fff9d6');
+    }
+
+    // Baseboard trim
+    fillPx(ctx, 0, floorY - 8, width, 8, '#3d3a4d');
+    fillPx(ctx, 0, floorY - 9, width, 1, '#686480');
+
+    // ── 5. Indoor Retro Checkered Linoleum Tile Floor ─────────────────
+    const tileA = state.era === '1985' ? '#c9b491' : state.era === '1992' ? '#b8bfd4' : '#cbd5e0';
+    const tileB = state.era === '1985' ? '#b09673' : state.era === '1992' ? '#9ba4bd' : '#aebbcc';
+    fillPx(ctx, 0, floorY, width, height - floorY, tileA);
+    const tileW = mobile ? 24 : 26;
+    for (let row = 0; row < 4; row += 1) {
+      const y0 = floorY + row * 18;
+      for (let col = -1; col < Math.ceil(width / tileW) + 1; col += 1) {
+        if ((row + col) % 2 === 0) {
+          fillPx(ctx, col * tileW + (row % 2) * 4, y0, tileW, 18, tileB);
+        }
+      }
+      fillPx(ctx, 0, y0, width, 1, 'rgba(30, 24, 48, 0.14)');
+    }
+    fillPx(ctx, 0, floorY, width, 2, '#241f36');
+
+    // ── 6. Render Stacked Indoor Stations ─────────────────────────────
     const stations = this.layoutStations(width, height, mobile);
     for (const st of stations) {
       const hovered = this.hoveredId === st.id;
       if (st.kind === 'changer') {
-        this.drawChanger(ctx, st, state, timeSec, hovered, mobile);
+        this.drawIndoorChanger(ctx, st, state, timeSec, hovered, mobile);
       } else if (st.kind === 'machine' && st.machine) {
-        this.drawMiniMachine(ctx, st, st.machine, state, sims[st.machine.id], timeSec, hovered, mobile);
+        this.drawStackedMachineColumn(ctx, st, st.machine, state, sims[st.machine.id], floorY, timeSec, hovered, mobile);
       } else if (st.kind === 'soon') {
-        this.drawComingSoon(ctx, st, timeSec, hovered, mobile);
+        this.drawStackedSoonColumn(ctx, st, floorY, hovered, mobile, state);
       } else if (st.kind === 'bin') {
-        this.drawRecycleBin(ctx, st, hovered, mobile);
-      }
-
-      // Wet floor neon reflection puddles
-      if (weather.puddleAlpha > 0) {
-        ctx.globalAlpha = weather.puddleAlpha * (0.65 + 0.15 * Math.sin(timeSec * 3 + st.x));
-        const glowColor =
-          st.kind === 'machine' && st.machine
-            ? st.machine.theme.accent
-            : st.kind === 'changer'
-              ? '#47f0ff'
-              : '#ffd452';
-        fillPx(ctx, st.x + 6, floorY + 14, st.w - 12, 4, glowColor);
-        fillPx(ctx, st.x + 12, floorY + 20, Math.max(8, st.w - 24), 2, glowColor);
-        ctx.globalAlpha = 1;
+        this.drawTransparentRecycleBin(ctx, st, hovered, mobile, state);
       }
     }
 
-    // 6. Floating coin burst from bill exchanger
+    // ── 7. Coin Burst from Exchanger ──────────────────────────────────
     for (const c of this.coinBurst) {
       drawPixelCoin(ctx, c.x, c.y, 4);
     }
 
-    // 7. Ambient weather tint & rain streaks
+    // ── 8. Subtle Era Lighting Wash (keeps indoors cozy & bright!) ────
     if (weather.ambientAlpha > 0) {
-      ctx.globalAlpha = weather.ambientAlpha;
+      ctx.globalAlpha = weather.ambientAlpha * 0.35;
       fillPx(ctx, 0, 0, width, height, weather.ambientTint);
       ctx.globalAlpha = 1;
     }
-
-    if (weather.rain) {
-      ctx.fillStyle = 'rgba(180, 224, 255, 0.36)';
-      for (const drop of this.rainDrops) {
-        if (drop.x >= -10 && drop.x <= width + 10) {
-          for (let step = 0; step < drop.len; step += 2) {
-            ctx.fillRect(Math.round(drop.x - step * 0.16), Math.round(drop.y + step), 1, 2);
-          }
-        }
-      }
-    }
   }
 
-  private drawChanger(
+  private drawStorefrontWindow(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    state: GameState,
+    timeSec: number,
+  ): void {
+    const weather = WEATHERS[state.weather];
+    drawBevelBox(ctx, x, y, w, h, '#3d394d', '#7d7796', '#1c1926', '#120f1c');
+    // Exterior sky & distant alley silhouettes seen through the shop glass
+    const gx = x + 4;
+    const gy = y + 4;
+    const gw = w - 8;
+    const gh = h - 8;
+    drawDitherRect(ctx, gx, gy, gw, gh, weather.skyTop, weather.skyBottom, 2);
+
+    // Distant Osaka building silhouettes outside
+    fillPx(ctx, gx, gy + Math.round(gh * 0.56), Math.round(gw * 0.38), Math.round(gh * 0.44), '#1f1c33');
+    fillPx(ctx, gx + Math.round(gw * 0.34), gy + Math.round(gh * 0.42), Math.round(gw * 0.42), Math.round(gh * 0.58), '#181629');
+    fillPx(ctx, gx + Math.round(gw * 0.7), gy + Math.round(gh * 0.62), gw - Math.round(gw * 0.7), Math.round(gh * 0.38), '#26213d');
+
+    // Warm distant neon window specks at night/sunset
+    if (state.weather !== 'afternoon') {
+      const lit = Math.floor(timeSec * 2) % 2 === 0;
+      fillPx(ctx, gx + 10, gy + Math.round(gh * 0.64), 4, 4, '#ffe48a');
+      fillPx(ctx, gx + 30, gy + Math.round(gh * 0.5), 3, 12, lit ? '#ff6ec7' : '#d1439d');
+      fillPx(ctx, gx + 38, gy + Math.round(gh * 0.54), 4, 3, '#47f0ff');
+    }
+
+    // Rain streaks visible outside the glass pane
+    if (weather.rain) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(gx, gy, gw, gh);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(190, 228, 255, 0.52)';
+      for (const drop of this.rainDrops) {
+        ctx.fillRect(Math.round(gx + (drop.x % gw)), Math.round(gy + (drop.y % gh)), 1, drop.len);
+      }
+      ctx.restore();
+    }
+
+    // Window mullions + diagonal indoor glass glare
+    fillPx(ctx, gx, gy + Math.round(gh * 0.52), gw, 3, '#4d4861');
+    fillPx(ctx, gx + Math.round(gw / 2) - 1, gy, 3, gh, '#4d4861');
+    fillPx(ctx, gx + 6, gy + 4, 3, 28, 'rgba(255,255,255,0.22)');
+    fillPx(ctx, gx + 11, gy + 4, 1, 18, 'rgba(255,255,255,0.18)');
+  }
+
+  private drawHangingFlag(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    bg: string,
+    text: string,
+    textColor: string,
+  ): void {
+    const w = 44;
+    const h = 15;
+    fillPx(ctx, x + 6, y - 4, 1, 4, '#241e38');
+    fillPx(ctx, x + w - 7, y - 4, 1, 4, '#241e38');
+    drawBevelBox(ctx, x, y, w, h, bg, '#fff3cf', '#2b1222', '#170c1f');
+    drawPixelText(ctx, text, x + Math.round(w / 2), y + 2, {
+      size: 8,
+      color: textColor,
+      align: 'center',
+      bold: true,
+    });
+  }
+
+  private drawIndoorChanger(
     ctx: CanvasRenderingContext2D,
     st: StreetStation,
     state: GameState,
@@ -398,263 +450,343 @@ export class StreetViewRenderer {
     mobile: boolean,
   ): void {
     const { x, y, w, h } = st;
-    // Contact shadow
-    fillPx(ctx, x - 2, y + h - 2, w + 4, 4, 'rgba(10, 6, 22, 0.45)');
-    // Main metal cabinet (classic blue-teal Japanese coin exchanger)
-    drawBevelBox(ctx, x, y, w, h, '#2c5c8a', '#5da5d9', '#193554');
-    // Illuminated header box
-    drawBevelBox(ctx, x + 5, y + 6, w - 10, mobile ? 34 : 24, '#142038', '#47f0ff', '#0b1221');
-    drawPixelAscii(
-      ctx,
-      'EXCHG',
-      Math.round(x + w / 2),
-      y + (mobile ? 13 : 10),
-      '#ffe866',
-      mobile ? 2 : 1,
-      'center',
-    );
-    drawPixelAscii(
-      ctx,
-      '¥1000',
-      Math.round(x + w / 2),
-      y + (mobile ? 30 : 20),
-      '#47f0ff',
-      1,
-      'center',
-    );
+    const s = getStrings(state.locale);
 
-    // Status LED
+    // Caster base shadow
+    fillPx(ctx, x - 1, y + h - 2, w + 2, 4, 'rgba(18, 12, 34, 0.36)');
+    // Slim authentic Japanese shop money changer (pearl silver + cobalt blue front)
+    drawBevelBox(ctx, x, y, w, h, '#e8edf5', '#ffffff', '#94a2bd', '#22263b');
+    drawBevelBox(ctx, x + 3, y + 4, w - 6, h - 14, '#2764a6', '#5ea5eb', '#163b66', '#162238');
+
+    // Illuminated top marquee
+    const hdrH = mobile ? 38 : 26;
+    drawBevelBox(ctx, x + 5, y + 7, w - 10, hdrH, '#ffe866', '#fff9cc', '#d49d15', '#291e0b');
+    drawPixelText(ctx, s.canvasChanger, Math.round(x + w / 2), y + (mobile ? 10 : 8), {
+      size: mobile ? 13 : 10,
+      color: '#1b1429',
+      align: 'center',
+      bold: true,
+    });
+    drawPixelText(ctx, s.canvasChangerSub, Math.round(x + w / 2), y + (mobile ? 28 : 21), {
+      size: mobile ? 9 : 8,
+      color: '#2b2438',
+      align: 'center',
+    });
+
+    // Status display panel
     const blink = Math.floor(timeSec * 3) % 2 === 0;
-    const ledColor = state.bills1000 > 0 ? (blink ? '#5cff7d' : '#25a34e') : (blink ? '#ff5c77' : '#a8223a');
-    drawBevelBox(ctx, x + 8, y + (mobile ? 48 : 36), w - 16, mobile ? 20 : 14, '#121826', '#2e3e5c', '#090d14');
-    drawPixelAscii(
-      ctx,
-      state.bills1000 > 0 ? `B:${state.bills1000}` : 'TOPUP',
-      Math.round(x + w / 2),
-      y + (mobile ? 54 : 40),
-      ledColor,
-      1,
-      'center',
-    );
-
-    // Bill intake slot + animated bill slide-in
-    const slotY = y + (mobile ? 80 : 60);
-    drawBevelBox(ctx, x + 10, slotY, w - 20, mobile ? 14 : 10, '#10141f', '#3b4a69', '#080b12');
-    fillPx(ctx, x + 14, slotY + (mobile ? 5 : 4), w - 28, 2, '#5cff7d');
-    if (this.billAnim > 0) {
-      const slide = (1 - this.billAnim / 0.85) * 14;
-      drawPixelBill(ctx, Math.round(x + w / 2 - 12), slotY + 4 - Math.round(slide), 24, 11);
+    const hasBills = state.bills1000 > 0;
+    const ledY = y + hdrH + (mobile ? 14 : 10);
+    drawBevelBox(ctx, x + 7, ledY, w - 14, mobile ? 22 : 16, '#141a2b', '#415375', '#0a0e17');
+    if (hasBills) {
+      drawPixelAscii(
+        ctx,
+        `¥${state.bills1000}000`,
+        Math.round(x + w / 2),
+        ledY + (mobile ? 7 : 5),
+        blink ? '#6dff9b' : '#2fb85e',
+        1,
+        'center',
+      );
+    } else {
+      drawPixelText(ctx, s.canvasTopUp, Math.round(x + w / 2), ledY + (mobile ? 5 : 2), {
+        size: mobile ? 10 : 8,
+        color: blink ? '#ffe866' : '#ff9c47',
+        align: 'center',
+        bold: true,
+      });
     }
 
-    // Coin dispenser hopper tray
-    const trayY = y + h - (mobile ? 52 : 34);
-    drawBevelBox(ctx, x + 10, trayY, w - 20, mobile ? 34 : 24, '#151c2c', '#4a6282', '#0a0e17');
-    drawPixelCoin(ctx, x + w / 2 - 6, trayY + (mobile ? 21 : 14), 3);
-    drawPixelCoin(ctx, x + w / 2 + 5, trayY + (mobile ? 23 : 15), 3);
+    // Bill feeder bezel
+    const slotY = ledY + (mobile ? 34 : 26);
+    drawBevelBox(ctx, x + 8, slotY, w - 16, mobile ? 20 : 14, '#151a26', '#6980a6', '#0c0f17');
+    fillPx(ctx, x + 12, slotY + (mobile ? 9 : 6), w - 24, 2, '#6dff9b');
+    if (this.billAnim > 0) {
+      const slide = (1 - this.billAnim / 0.85) * 12;
+      drawPixelBill(ctx, Math.round(x + w / 2 - 11), slotY + 4 - Math.round(slide), 22, 10);
+    }
+
+    // Bottom coin dispenser dish
+    const trayY = y + h - (mobile ? 58 : 42);
+    drawBevelBox(ctx, x + 8, trayY, w - 16, mobile ? 36 : 26, '#141926', '#728ab0', '#0a0d14');
+    drawPixelCoin(ctx, x + w / 2 - 5, trayY + (mobile ? 22 : 16), 3);
+    drawPixelCoin(ctx, x + w / 2 + 5, trayY + (mobile ? 24 : 17), 3);
+
+    // Caster feet
+    fillPx(ctx, x + 4, y + h - 5, 6, 5, '#2b2e3d');
+    fillPx(ctx, x + w - 10, y + h - 5, 6, 5, '#2b2e3d');
 
     if (hovered) {
-      fillPx(ctx, x - 1, y - 1, w + 2, 2, '#ffe866');
-      fillPx(ctx, x - 1, y + h - 1, w + 2, 2, '#ffe866');
+      drawCornerBrackets(ctx, x - 3, y - 3, w + 6, h + 6, '#ffe45e', 7, 2);
     }
-    if (state.bills1000 === 0 && blink) {
-      drawPixelSparkle(ctx, x + w - 8, y + 6, 4, '#ffe866');
+    if (!hasBills && blink) {
+      drawPixelSparkle(ctx, x + w - 6, y + 6, 4, '#ffe45e');
     }
   }
 
-  private drawMiniMachine(
+  /**
+   * Renders a realistic 2-tier stacked Bandai Gashapon Station / Gacha-2 Ez modular rack.
+   * Upper tier is a real decorative companion "調整中" unit; lower eye-level tier (`st`) is the playable bay!
+   */
+  private drawStackedMachineColumn(
     ctx: CanvasRenderingContext2D,
     st: StreetStation,
     machine: MachineDefinition,
     state: GameState,
     sim: DrumSimulation | undefined,
+    floorY: number,
     timeSec: number,
     hovered: boolean,
     mobile: boolean,
   ): void {
     const { x, y, w, h } = st;
+    const s = getStrings(state.locale);
     const t = machine.theme;
     const remaining = state.drums[machine.id]?.length ?? 0;
     const total = getMachineDrumTotal(machine);
     const progress = getMachineProgress(state, machine);
 
-    // Shadow & stand base
-    fillPx(ctx, x - 2, y + h - 2, w + 4, 4, 'rgba(10, 6, 22, 0.5)');
-    // Main chassis body
-    drawBevelBox(ctx, x, y, w, h, t.body, t.bodyHi, t.bodyShade);
-    // Accent side stripes
-    fillPx(ctx, x + 2, y + 2, 3, h - 4, t.accent);
-    fillPx(ctx, x + w - 5, y + 2, 3, h - 4, t.accent);
+    // 1. Metal caster-wheel plinth resting on shop floor
+    const plinthH = floorY - (y + h);
+    fillPx(ctx, x - 2, floorY - 2, w + 4, 4, 'rgba(18, 12, 34, 0.34)');
+    drawBevelBox(ctx, x + 1, y + h, w - 2, plinthH - 3, '#454a5e', '#767d96', '#252836');
+    fillPx(ctx, x + 5, floorY - 4, 6, 4, '#1b1d26');
+    fillPx(ctx, x + w - 11, floorY - 4, 6, 4, '#1b1d26');
 
-    // Top DP Display Card window
-    const dpH = mobile ? 38 : 24;
-    drawDitherRect(ctx, x + 7, y + 6, w - 14, dpH, t.dpBgTop, t.dpBgBottom, 1);
-    fillPx(ctx, x + 7, y + 6, w - 14, 1, t.dpBorder);
-    fillPx(ctx, x + 7, y + 6 + dpH - 1, w - 14, 1, t.dpBorder);
+    // 2. Upper stacked companion unit (gives unmistakable gachapon shop vertical wall density!)
+    const upperH = mobile ? 94 : 62;
+    const upperY = y - upperH - 1;
+    drawBevelBox(ctx, x, upperY, w, upperH, '#f0f2f7', '#ffffff', '#b5bed1', '#282a3d');
+    const uWinH = Math.round(upperH * 0.44);
+    drawBevelBox(ctx, x + 5, upperY + 5, w - 10, uWinH, '#e3e8f2', '#ffffff', '#94a0b8', '#454d66');
+    // Subtle decorative silhouette capsules inside upper stacked unit
+    fillPx(ctx, x + 8, upperY + 8, w - 16, uWinH - 6, '#eef2f9');
+    drawPixelText(ctx, s.canvasSoon, Math.round(x + w / 2), upperY + 5 + Math.round((uWinH - 12) / 2), {
+      size: mobile ? 10 : 8,
+      color: '#6b728c',
+      align: 'center',
+    });
+    // Upper dummy coin slot + knob + flap
+    const uDeckY = upperY + 7 + uWinH;
+    fillPx(ctx, x + 10, uDeckY + 4, 4, 8, '#4a5066');
+    drawPixelCircle(ctx, x + Math.round(w * 0.62), uDeckY + (mobile ? 16 : 10), mobile ? 8 : 5, '#cfd5e3');
+    drawBevelBox(ctx, x + 14, upperY + upperH - (mobile ? 18 : 11), w - 28, mobile ? 13 : 8, '#3b3e4f', '#6c728a', '#1d1f29');
+
+    // 3. Playable Eye-Level Unit (Bandai pearl-white modular body!)
+    drawBevelBox(ctx, x, y, w, h, '#f7f9fc', '#ffffff', '#b4bfd4', '#222436');
+    // Side interlock seam lines
+    fillPx(ctx, x + 2, y + 8, 1, h - 16, '#d0d8e8');
+    fillPx(ctx, x + w - 3, y + 8, 1, h - 16, '#d0d8e8');
+
+    // Clear polycarbonate display box (upper half holds colorful POP card + live capsules below)
+    const boxX = x + 5;
+    const boxY = y + 5;
+    const boxW = w - 10;
+    const boxH = mobile ? 96 : 52;
+    drawBevelBox(ctx, boxX, boxY, boxW, boxH, '#1e2238', '#ffffff', '#75829c', '#2a304a');
+
+    // Internal colorful POP card header (like a real Gashapon Station display sheet!)
+    const popH = mobile ? 26 : 16;
+    drawDitherRect(ctx, boxX + 2, boxY + 2, boxW - 4, popH, t.dpBgTop, t.dpBgBottom, 1);
+    fillPx(ctx, boxX + 2, boxY + popH + 1, boxW - 4, 1, t.dpBorder);
+    drawPixelAscii(ctx, machine.code, boxX + 5, boxY + (mobile ? 7 : 5), '#ffe45e', mobile ? 2 : 1, 'left', '#140c29');
+    // Classic circular price sticker on POP card
+    const priceR = mobile ? 9 : 6;
+    drawPixelCircle(ctx, boxX + boxW - priceR - 3, boxY + 2 + Math.round(popH / 2), priceR, '#e8384f');
     drawPixelAscii(
       ctx,
-      machine.code,
-      x + 12,
-      y + (mobile ? 12 : 10),
-      '#ffe866',
-      mobile ? 2 : 1,
-      'left',
-      '#120b24',
-    );
-    drawPixelAscii(
-      ctx,
-      `¥${machine.priceYen}`,
-      x + w - 10,
-      y + (mobile ? 15 : 10),
-      '#ffffff',
+      `${machine.priceYen}`,
+      boxX + boxW - priceR - 3,
+      boxY + Math.round(popH / 2) - 1,
+      '#fff8c9',
       1,
-      'right',
-      '#120b24',
+      'center',
     );
-    if (mobile) {
-      drawPixelAscii(
-        ctx,
-        `${machine.year}`,
-        x + w - 10,
-        y + 28,
-        t.dpBorder,
-        1,
-        'right',
-      );
-    }
 
-    // Clear acrylic dome window showing real capsule pile!
-    const domeX = x + 7;
-    const domeY = y + dpH + 10;
-    const domeW = w - 14;
-    const domeH = mobile ? 86 : 56;
-    drawBevelBox(ctx, domeX, domeY, domeW, domeH, '#1b1d33', '#d4e9ff', '#535f80');
-    drawDitherRect(ctx, domeX + 2, domeY + 2, domeW - 4, domeH - 4, '#242945', '#151829', 2);
+    // Live physics capsule chamber beneath the POP card
+    const chamY = boxY + popH + 2;
+    const chamH = boxH - popH - 4;
+    drawDitherRect(ctx, boxX + 2, chamY, boxW - 4, chamH, '#2f3554', '#181c30', 2);
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(domeX + 2, domeY + 2, domeW - 4, domeH - 4);
+    ctx.rect(boxX + 2, chamY, boxW - 4, chamH);
     ctx.clip();
     const itemMap = new Map(machine.items.map((it) => [it.id, it]));
     const capsules = sim?.capsules ?? [];
     for (const c of capsules) {
       const item = itemMap.get(c.itemId);
       if (!item) continue;
-      const cx = domeX + domeW / 2 + c.x * (domeW * 0.42);
-      const cy = domeY + domeH / 2 + c.y * (domeH * 0.44);
+      const cx = boxX + boxW / 2 + c.x * (boxW * 0.42);
+      const cy = chamY + chamH / 2 + c.y * (chamH * 0.42);
       const r = mobile ? 6 : 4;
       drawPixelCapsule(ctx, cx, cy, r, item.shell, c.angle, timeSec);
     }
     ctx.restore();
 
-    // Diagonal glass glare lines
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    fillPx(ctx, domeX + 5, domeY + 4, 2, domeH - 18, 'rgba(255,255,255,0.22)');
-    fillPx(ctx, domeX + 9, domeY + 4, 1, 14, 'rgba(255,255,255,0.22)');
+    // Realistic vertical polycarbonate glare
+    fillPx(ctx, boxX + 5, chamY + 2, 2, chamH - 6, 'rgba(255,255,255,0.22)');
 
-    // Lower deck: coin slot + crank + dispense flap
-    const deckY = domeY + domeH + 4;
-    drawBevelBox(ctx, x + 7, deckY, w - 14, h - (deckY - y) - 6, t.bodyShade, t.bodyHi, '#2a223d');
+    // Lower mechanical fascia (white plastic + chrome coin plate + molded wing handle + arched flap)
+    const deckY = boxY + boxH + 3;
+    const deckH = y + h - deckY - 4;
+    fillPx(ctx, x + 5, deckY, w - 10, deckH, '#ebeff7');
+    fillPx(ctx, x + 5, deckY, w - 10, 1, '#c3cde0');
 
-    // Coin slot
-    fillPx(ctx, x + 13, deckY + 6, 8, mobile ? 16 : 12, '#1f1c30');
-    fillPx(ctx, x + 16, deckY + 9, 2, mobile ? 10 : 6, '#e0e7f5');
+    // Coin selector plate (left)
+    const slotW = mobile ? 22 : 14;
+    const slotH = mobile ? 34 : 20;
+    drawBevelBox(ctx, x + 8, deckY + 4, slotW, slotH, '#cbd4e3', '#ffffff', '#6d7894', '#384057');
+    fillPx(ctx, x + 8 + Math.round(slotW / 2) - 1, deckY + 9, 2, slotH - 10, '#181a29');
 
-    // Crank knob
-    const kx = x + Math.round(w * 0.56);
-    const ky = deckY + (mobile ? 26 : 17);
-    const kr = mobile ? 16 : 10;
-    drawPixelCircle(ctx, kx, ky, kr + 1, '#181029');
-    drawPixelCircle(ctx, kx, ky, kr, '#ffffff');
-    fillPx(ctx, kx - kr + 2, ky - 2, kr * 2 - 4, 4, t.accent);
-    fillPx(ctx, kx - 2, ky - 2, 4, 4, '#fff8e0');
+    // Sculpted white rotary handle (center-right)
+    const crankR = mobile ? 18 : 11;
+    const kx = x + Math.round(w * 0.62);
+    const ky = deckY + (mobile ? 21 : 12);
+    drawPixelCircle(ctx, kx, ky, crankR + 1, '#3b425c');
+    drawPixelCircle(ctx, kx, ky, crankR, '#d7deed');
+    drawPixelCircle(ctx, kx, ky, crankR - 2, '#f9fbff');
+    drawBevelBox(ctx, kx - crankR + 3, ky - 3, crankR * 2 - 6, 6, '#ffffff', '#ffffff', '#9aa6bf', '#3f4763');
+    drawPixelCircle(ctx, kx, ky, 2, '#7d88a3');
 
-    // Dispense flap
-    const flapY = y + h - (mobile ? 34 : 20);
-    drawBevelBox(ctx, x + 14, flapY, w - 28, mobile ? 20 : 12, '#141126', '#7a87ad', '#0a0814');
+    // Arched dark dispense chute at bottom
+    const flapW = mobile ? w - 34 : w - 20;
+    const flapH = mobile ? 28 : 14;
+    const flapX = Math.round(x + (w - flapW) / 2);
+    const flapY = y + h - flapH - 6;
+    drawBevelBox(ctx, flapX, flapY, flapW, flapH, '#25283b', '#8792ab', '#10121c', '#181a29');
+    fillPx(ctx, flapX + 3, flapY + 3, flapW - 6, Math.round(flapH * 0.4), 'rgba(220, 232, 255, 0.16)');
 
-    // Stock badge / SOLD OUT stamp
+    // Remaining stock badge / SOLD OUT sticker
     if (remaining === 0) {
-      drawBevelBox(ctx, x + 10, domeY + Math.round(domeH / 2) - 8, w - 20, 16, '#b81d3d', '#ff708c', '#5e0b1f');
-      drawPixelAscii(ctx, 'EMPTY', Math.round(x + w / 2), domeY + Math.round(domeH / 2) - 3, '#ffffff', 1, 'center');
-    } else if (remaining <= 4 && Math.floor(timeSec * 3) % 2 === 0) {
-      drawPixelAscii(ctx, `LOW ${remaining}`, Math.round(x + w / 2), domeY + 6, '#ffe866', 1, 'center', '#240f1c');
+      drawBevelBox(ctx, boxX + 6, chamY + Math.round(chamH / 2) - 8, boxW - 12, 16, '#cc2944', '#ff8096', '#690f20');
+      drawPixelText(ctx, s.canvasSoldOut, Math.round(x + w / 2), chamY + Math.round(chamH / 2) - 6, {
+        size: 8,
+        color: '#ffffff',
+        align: 'center',
+        bold: true,
+      });
+    } else if (remaining <= 4) {
+      drawPixelText(ctx, `${s.canvasLowStock}${remaining}`, Math.round(x + w / 2), chamY + 3, {
+        size: 8,
+        color: '#ffe45e',
+        align: 'center',
+        outline: '#1e1026',
+        bold: true,
+      });
     } else if (!mobile) {
-      drawPixelAscii(ctx, `${remaining}/${total}`, Math.round(x + w / 2), domeY + domeH - 9, '#fff8d6', 1, 'center', '#140e24');
+      drawPixelAscii(ctx, `${remaining}/${total}`, Math.round(x + w / 2), chamY + chamH - 8, '#fff7cf', 1, 'center', '#140e24');
     }
 
     if (progress.complete) {
-      drawPixelSparkle(ctx, x + w - 10, y + 10, 4, '#ffd84d');
+      drawPixelSparkle(ctx, x + w - 9, y + 9, 4, '#ffd84d');
     }
 
-    if (hovered) {
-      fillPx(ctx, x - 2, y - 2, w + 4, 2, '#ffe866');
-      fillPx(ctx, x - 2, y + h, w + 4, 2, '#ffe866');
-      fillPx(ctx, x - 2, y, 2, h, '#ffe866');
-      fillPx(ctx, x + w, y, 2, h, '#ffe866');
+    // Diegetic selection brackets when hovered / active
+    if (hovered || (mobile && Math.abs(x + w / 2 - 135) < 42)) {
+      drawCornerBrackets(ctx, x - 3, y - 3, w + 6, h + 6, '#ffe45e', 8, 2);
     }
   }
 
-  private drawComingSoon(
+  private drawStackedSoonColumn(
     ctx: CanvasRenderingContext2D,
     st: StreetStation,
-    timeSec: number,
+    floorY: number,
     hovered: boolean,
     mobile: boolean,
+    state: GameState,
   ): void {
     const { x, y, w, h } = st;
-    fillPx(ctx, x - 2, y + h - 2, w + 4, 4, 'rgba(10, 6, 22, 0.4)');
-    drawBevelBox(ctx, x, y, w, h, '#5b5e73', '#8c90a8', '#333545');
-    // Taped Kraft paper "調整中" notice
-    const paperY = y + Math.round(h * 0.25);
-    const paperH = mobile ? 84 : 56;
-    drawBevelBox(ctx, x + 8, paperY, w - 16, paperH, '#ede0c0', '#fff7e0', '#b8a274', '#382a1a');
-    // Diagonal caution stripes
-    const stripeCol = Math.floor(timeSec * 2) % 2 === 0 ? '#ffd230' : '#ffae1f';
-    for (let sx = x + 12; sx < x + w - 16; sx += 12) {
-      fillPx(ctx, sx, paperY + 4, 6, 6, stripeCol);
-      fillPx(ctx, sx, paperY + paperH - 10, 6, 6, stripeCol);
-    }
-    drawPixelAscii(
-      ctx,
-      'OPEN',
-      Math.round(x + w / 2),
-      paperY + (mobile ? 28 : 18),
-      '#241812',
-      mobile ? 2 : 1,
-      'center',
-    );
-    drawPixelAscii(
-      ctx,
-      'SOON',
-      Math.round(x + w / 2),
-      paperY + (mobile ? 48 : 30),
-      '#c93838',
-      mobile ? 2 : 1,
-      'center',
-    );
-    // Masked slot
-    drawBevelBox(ctx, x + 14, y + h - 30, w - 28, 18, '#2b2d3b', '#4d5063', '#1a1b24');
+    const s = getStrings(state.locale);
+
+    // Caster plinth
+    const plinthH = floorY - (y + h);
+    fillPx(ctx, x - 2, floorY - 2, w + 4, 4, 'rgba(18, 12, 34, 0.32)');
+    drawBevelBox(ctx, x + 1, y + h, w - 2, plinthH - 3, '#454a5e', '#767d96', '#252836');
+    fillPx(ctx, x + 5, floorY - 4, 6, 4, '#1b1d26');
+    fillPx(ctx, x + w - 11, floorY - 4, 6, 4, '#1b1d26');
+
+    // Upper blank tier
+    const upperH = mobile ? 94 : 62;
+    const upperY = y - upperH - 1;
+    drawBevelBox(ctx, x, upperY, w, upperH, '#e9edf5', '#ffffff', '#b1bad0', '#2b2d40');
+    drawBevelBox(ctx, x + 5, upperY + 5, w - 10, Math.round(upperH * 0.44), '#dfe5f0', '#ffffff', '#94a0b8', '#454d66');
+
+    // Eye-level expansion slot with authentic taped white paper "調整中" notice
+    drawBevelBox(ctx, x, y, w, h, '#eef1f7', '#ffffff', '#b1bad0', '#2b2d40');
+    const paperY = y + 8;
+    const paperH = mobile ? 78 : 48;
+    drawBevelBox(ctx, x + 6, paperY, w - 12, paperH, '#fff9eb', '#ffffff', '#cfc4ab', '#695f4f');
+    // Masking tape strips at top corners
+    fillPx(ctx, x + 10, paperY - 2, 12, 4, '#f0d88b');
+    fillPx(ctx, x + w - 22, paperY - 2, 12, 4, '#f0d88b');
+    drawPixelText(ctx, s.canvasSoon, Math.round(x + w / 2), paperY + (mobile ? 20 : 12), {
+      size: mobile ? 14 : 11,
+      color: '#2b2330',
+      align: 'center',
+      bold: true,
+    });
+    drawPixelText(ctx, s.canvasSoonSub, Math.round(x + w / 2), paperY + (mobile ? 44 : 30), {
+      size: mobile ? 10 : 8,
+      color: '#b83244',
+      align: 'center',
+      bold: true,
+    });
+    drawBevelBox(ctx, x + 12, y + h - (mobile ? 32 : 18), w - 24, mobile ? 20 : 12, '#35384a', '#686d85', '#191a24');
+
     if (hovered) {
-      fillPx(ctx, x - 1, y - 1, w + 2, 2, '#ffd84d');
+      drawCornerBrackets(ctx, x - 3, y - 3, w + 6, h + 6, '#ffe45e', 7, 2);
     }
   }
 
-  private drawRecycleBin(
+  /**
+   * Authentic tall transparent cylindrical Japanese empty-capsule recycling station.
+   */
+  private drawTransparentRecycleBin(
     ctx: CanvasRenderingContext2D,
     st: StreetStation,
     hovered: boolean,
     mobile: boolean,
+    state: GameState,
   ): void {
-    const bounceY = Math.round(Math.sin(this.binBounce * 28) * this.binBounce * 8);
+    const bounceY = Math.round(Math.sin(this.binBounce * 32) * this.binBounce * 4);
     const x = st.x;
     const y = st.y + bounceY;
     const { w, h } = st;
-    fillPx(ctx, x - 1, st.y + h - 2, w + 2, 4, 'rgba(10, 6, 22, 0.45)');
-    drawBevelBox(ctx, x, y, w, h, '#3a8c5d', '#6ee09d', '#1e5234');
-    drawPixelCircle(ctx, x + Math.round(w / 2), y + (mobile ? 24 : 18), mobile ? 10 : 7, '#13261b');
-    drawPixelAscii(ctx, 'BOX', Math.round(x + w / 2), y + h - 18, '#eafff0', 1, 'center');
+    const s = getStrings(state.locale);
+
+    fillPx(ctx, x - 2, st.y + h - 2, w + 4, 4, 'rgba(18, 12, 34, 0.36)');
+    // Metal base & top funnel cap
+    drawBevelBox(ctx, x, y + h - 10, w, 10, '#3a8c62', '#6ee09d', '#1c4d34', '#172e22');
+    // Clear acrylic body showing colorful empty capsule halves stacked inside!
+    drawBevelBox(ctx, x + 2, y + 18, w - 4, h - 28, '#cfe4f2', '#f2faff', '#8aa3b8', '#2c4252');
+    const capsuleCols = ['#ff85a2', '#7cf0c7', '#ffd866', '#98b4ff', '#d4a3ff', '#ffb070'];
+    const rows = mobile ? 8 : 6;
+    for (let r = 0; r < rows; r += 1) {
+      const cy = y + h - 16 - r * 7;
+      for (let cxOff = 8; cxOff < w - 8; cxOff += 9) {
+        const col = capsuleCols[(r * 3 + cxOff) % capsuleCols.length];
+        drawPixelCircle(ctx, x + cxOff + ((r % 2) * 3 - 1), cy, 3, col);
+      }
+    }
+    // Vertical glare strip on clear cylinder
+    fillPx(ctx, x + 6, y + 22, 2, h - 36, 'rgba(255,255,255,0.48)');
+
+    // Top circular drop-lid funnel
+    drawBevelBox(ctx, x, y, w, 20, '#3a8c62', '#7ff0af', '#1e5438', '#172e22');
+    drawPixelCircle(ctx, x + Math.round(w / 2), y + 10, mobile ? 8 : 6, '#14261c');
+
+    // Front sticker label (localized CJK/Kana with generous padding)
+    drawBevelBox(ctx, x + 2, y + 24, w - 4, mobile ? 20 : 16, '#fffdf5', '#ffffff', '#cad1d9', '#1e5438');
+    drawPixelText(ctx, s.canvasBin, Math.round(x + w / 2), y + (mobile ? 28 : 26), {
+      size: 8,
+      color: '#1b4f34',
+      align: 'center',
+      bold: false,
+    });
+
     if (hovered) {
-      fillPx(ctx, x - 1, y - 1, w + 2, 2, '#7cf7a3');
+      drawCornerBrackets(ctx, x - 3, y - 3, w + 6, h + 6, '#7cf7a3', 6, 2);
     }
   }
 }

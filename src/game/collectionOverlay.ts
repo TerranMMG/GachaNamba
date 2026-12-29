@@ -371,7 +371,7 @@ export class CollectionOverlayRenderer {
       cb.onToggleFreePlay();
     };
     langRow.append(langBtn, fpBtn);
-    addGroup('LANGUAGE / MODE', langRow);
+    addGroup(s.langModeGroup, langRow);
 
     // Era selector
     const eraRow = document.createElement('div');
@@ -424,11 +424,11 @@ export class CollectionOverlayRenderer {
     audioRow.className = 'pill-row';
     const sfxBtn = document.createElement('button');
     sfxBtn.className = `px-btn ${state.sfxEnabled ? 'active' : ''}`;
-    sfxBtn.textContent = `${s.sfxLabel}: ${state.sfxEnabled ? 'ON' : 'OFF'}`;
+    sfxBtn.textContent = `${s.sfxLabel}：${state.sfxEnabled ? s.toggleOn : s.toggleOff}`;
     sfxBtn.onclick = () => cb.onToggleSfx();
     const bgmBtn = document.createElement('button');
     bgmBtn.className = `px-btn ${state.bgmEnabled ? 'active' : ''}`;
-    bgmBtn.textContent = `${s.bgmLabel}: ${state.bgmEnabled ? 'ON' : 'OFF'}`;
+    bgmBtn.textContent = `${s.bgmLabel}：${state.bgmEnabled ? s.toggleOn : s.toggleOff}`;
     bgmBtn.onclick = () => cb.onToggleBgm();
     audioRow.append(sfxBtn, bgmBtn);
     addGroup(s.audioLabel, audioRow);
@@ -474,6 +474,6 @@ export class CollectionOverlayRenderer {
       }
     };
     sramRow.append(expBtn, impLabel, resetBtn);
-    addGroup('SRAM SAVE', sramRow);
+    addGroup(s.saveGroup, sramRow);
   }
 }

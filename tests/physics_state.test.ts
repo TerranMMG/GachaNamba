@@ -12,9 +12,11 @@ import {
   completeCapsulePull,
   createInitialState,
   deserializeState,
+  dispenseCapsuleFromDrum,
   exchangeBillForCoins,
   getMachineProgress,
   insertOneCoin,
+  openPendingCapsule,
   refillMachineDrum,
   sellDuplicateItem,
   serializeState,
@@ -126,4 +128,52 @@ test('economy, pull outcome, cashback, refill, and save roundtrip work cleanly',
   const migrated = deserializeState(JSON.stringify(partialRaw), 'zh-TW', MACHINES);
   assert.ok(migrated);
   assert.equal(migrated.drums[MACHINES[1].id].length, 24);
+});
+
+test('settled capsules stay completely motionless with zero idle spin', () => {
+  const m = MACHINES[0];
+  const initialIds = m.items.flatMap((it) => Array<string>(it.stockCount).fill(it.id));
+  const sim = createDrumSimulation(m, initialIds);
+  const snapshot = sim.capsules.map((c) => ({ x: c.x, y: c.y, angle: c.angle }));
+
+  for (let i = 0; i < 120; i += 1) {
+    stepDrumSimulation(sim, 1 / 60);
+  }
+
+  for (let i = 0; i < sim.capsules.length; i += 1) {
+    assert.equal(sim.capsules[i].angle, snapshot[i].angle, `capsule ${i} rotated while idle`);
+    assert.equal(sim.capsules[i].x, snapshot[i].x, `capsule ${i} drifted in x while idle`);
+    assert.equal(sim.capsules[i].y, snapshot[i].y, `capsule ${i} drifted in y while idle`);
+  }
+});
+
+test('dispensing does NOT spoil booklet or inventory until pending capsule is explicitly opened', () => {
+  const m = MACHINES[0];
+  const item = m.items[6]; // SECRET
+  let state = createInitialState('zh-TW', MACHINES, () => 0.5);
+  const stockBefore = state.drums[m.id].length;
+
+  state = dispenseCapsuleFromDrum(state, m.id, item.id);
+  assert.equal(state.drums[m.id].length, stockBefore - 1);
+  assert.equal(state.pendingCapsules[m.id], item.id);
+  assert.equal(state.everObtained[item.id], undefined);
+  assert.equal(state.inventory[item.id], undefined);
+  assert.equal(state.totalPulls, 0);
+  assert.equal(state.shelfSlots[0], null);
+
+  // Pending unopened capsule survives save/load roundtrip
+  const reloaded = deserializeState(serializeState(state), 'ja', MACHINES);
+  assert.ok(reloaded);
+  assert.equal(reloaded.pendingCapsules[m.id], item.id);
+  assert.equal(reloaded.everObtained[item.id], undefined);
+
+  const opened = openPendingCapsule(reloaded, m.id, MACHINES);
+  assert.ok(opened);
+  assert.equal(opened.itemId, item.id);
+  assert.equal(opened.outcome.isNew, true);
+  assert.equal(opened.outcome.state.pendingCapsules[m.id], undefined);
+  assert.equal(opened.outcome.state.everObtained[item.id], true);
+  assert.equal(opened.outcome.state.inventory[item.id], 1);
+  assert.equal(opened.outcome.state.totalPulls, 1);
+  assert.equal(opened.outcome.state.shelfSlots[0], item.id);
 });

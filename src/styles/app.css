@@ -329,6 +329,42 @@ body,
   gap: 6px;
 }
 
+.dock-shop-status {
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cfe6ff;
+}
+
+.step-trail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.step-pill {
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8c95b8;
+  background: #120d26;
+  border: 1px solid #3c3363;
+}
+
+.step-pill.active {
+  color: #1a1129;
+  background: var(--gold);
+  border-color: #fff2a6;
+}
+
+.step-pill.done {
+  color: var(--mint);
+  border-color: #2f8a5b;
+}
+
 /* ─── Toast Banner ────────────────────────────────────────────────── */
 .toast {
   position: fixed;

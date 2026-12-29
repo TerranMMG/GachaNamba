@@ -18,12 +18,13 @@ import type { ModalKind } from './game/collectionOverlay.ts';
 import { MachineViewRenderer } from './game/machineView.ts';
 import type { PullPhase } from './game/machineView.ts';
 import {
-  completeCapsulePull,
   createInitialState,
   deserializeState,
+  dispenseCapsuleFromDrum,
   exchangeBillForCoins,
   insertOneCoin,
   loadState,
+  openPendingCapsule,
   refillMachineDrum,
   saveState,
   sellDuplicateItem,
@@ -243,7 +244,12 @@ class GachaNambaApp {
           );
         } else {
           const hit = this.streetRenderer.hitTest(pt.x, pt.y);
-          this.streetRenderer.setHover(hit ? hit.id : null);
+          const nextHover = hit ? hit.id : null;
+          const prevHover = this.streetRenderer.getHoveredStation()?.id ?? null;
+          this.streetRenderer.setHover(nextHover);
+          if (nextHover !== prevHover) {
+            this.renderDock();
+          }
         }
       } else if (this.crankDragging) {
         const cc = this.machineRenderer.hitAreas.crankCenter;
@@ -371,14 +377,16 @@ class GachaNambaApp {
       }
     }
     if (this.pullPhase === 'coin_rejected') {
-      if (this.inRect(lx, ly, ha.coinSlot)) {
+      if (this.inRect(lx, ly, ha.returnBtn) || this.inRect(lx, ly, ha.coinSlot)) {
         this.handleReturnLever();
         return;
       }
     }
     if (this.pullPhase === 'cranking') {
       if (this.crank.jammed) {
-        this.handleTapMachine();
+        if (this.inRect(lx, ly, ha.cabinet)) {
+          this.handleTapMachine();
+        }
         return;
       }
       const dist = Math.hypot(lx - ha.crankCenter.x, ly - ha.crankCenter.y);
@@ -388,9 +396,6 @@ class GachaNambaApp {
         this.crank.beginPointerDrag(lx - ha.crankCenter.x, ly - ha.crankCenter.y);
         return;
       }
-    }
-    if (this.inRect(lx, ly, ha.cabinet)) {
-      this.handleTapMachine();
     }
   }
 
@@ -425,11 +430,22 @@ class GachaNambaApp {
   private enterMachine(machineId: string): void {
     this.activeMachineId = machineId;
     this.scene = 'machine';
-    this.pullPhase = 'ready';
     this.coinsInsertedYen = 0;
-    this.activeItem = null;
     this.lastPullMeta = null;
     this.crank.reset(false);
+
+    // Resume an unopened capsule left in the tray (zero lost pulls, zero spoilers!)
+    const pendingItemId = this.state.pendingCapsules[machineId];
+    const machine = getMachineById(machineId);
+    const pendingItem = pendingItemId && machine ? getItemById(machine, pendingItemId) : undefined;
+    if (pendingItem) {
+      this.activeItem = pendingItem;
+      this.pullPhase = 'dispensed';
+      this.showToast(getStrings(this.state.locale).pendingResumeHint);
+    } else {
+      this.activeItem = null;
+      this.pullPhase = 'ready';
+    }
     this.renderUI();
   }
 
@@ -533,14 +549,13 @@ class GachaNambaApp {
   }
 
   private handleTapMachine(): void {
+    if (!this.crank.jammed) return;
     this.audio.playMachineTap();
-    this.machineRenderer.triggerShake(3, 0.16);
-    this.shakeImpulse = Math.max(this.shakeImpulse, 1.8);
-    if (this.crank.jammed) {
-      this.crank.clearJam();
-      this.showToast('CLACK! ✓');
-      this.renderDock();
-    }
+    this.machineRenderer.triggerShake(0.8, 0.09);
+    this.shakeImpulse = Math.max(this.shakeImpulse, 0.45);
+    this.crank.clearJam();
+    this.showToast(getStrings(this.state.locale).jamClearedToast);
+    this.renderDock();
   }
 
   private crankCallbacks() {
@@ -550,7 +565,7 @@ class GachaNambaApp {
       },
       onJam: () => {
         this.audio.playCoinReject();
-        this.machineRenderer.triggerShake(2.2, 0.15);
+        this.machineRenderer.triggerShake(0.7, 0.09);
         this.showToast(getStrings(this.state.locale).jamAlert);
         this.renderDock();
       },
@@ -562,17 +577,11 @@ class GachaNambaApp {
         const item = getItemById(machine, dropped.itemId);
         if (!item) return;
 
+        // Place CLOSED capsule in chute tray — strictly do NOT spoil booklet/lineup yet!
         this.activeItem = item;
-        const outcome = completeCapsulePull(this.state, machine.id, item.id);
-        this.state = outcome.state;
-        this.lastPullMeta = {
-          isNew: outcome.isNew,
-          ownedAfter: outcome.ownedAfter,
-          ownedBefore: outcome.ownedBefore,
-          completedSeries: outcome.completedSeries,
-        };
+        this.state = dispenseCapsuleFromDrum(this.state, machine.id, item.id);
         this.audio.playSnapRelease();
-        this.machineRenderer.triggerShake(2.8, 0.2);
+        this.machineRenderer.triggerShake(0.9, 0.1);
         this.persist();
       },
       onTurnComplete: () => {
@@ -598,6 +607,19 @@ class GachaNambaApp {
 
   private handlePopCapsule(): void {
     if (this.pullPhase !== 'opening' || !this.activeItem) return;
+    const machine = this.getActiveMachine();
+    const opened = openPendingCapsule(this.state, machine.id);
+    if (!opened) return;
+
+    this.state = opened.outcome.state;
+    this.lastPullMeta = {
+      isNew: opened.outcome.isNew,
+      ownedAfter: opened.outcome.ownedAfter,
+      ownedBefore: opened.outcome.ownedBefore,
+      completedSeries: opened.outcome.completedSeries,
+    };
+    this.persist();
+
     this.audio.playCapsulePop();
     this.audio.playRevealFanfare(this.activeItem.rarity);
     this.machineRenderer.triggerRevealBurst(
@@ -658,7 +680,7 @@ class GachaNambaApp {
     this.attractEl.hidden = !this.attractVisible;
     this.attractEl.innerHTML = `
       <div class="attract-card">
-        <div class="attract-year">1982 — 1999 · OSAKA NIPPONBASHI</div>
+        <div class="attract-year">${s.appEraLine}</div>
         <h1 class="attract-title">${s.appTitle}</h1>
         <p class="attract-sub">${s.appSubtitle}</p>
         <div class="attract-capsules">
@@ -674,6 +696,7 @@ class GachaNambaApp {
   }
 
   private renderUI(): void {
+    document.title = getStrings(this.state.locale).pageTitle;
     this.renderHud();
     this.renderDock();
     this.renderReveal();
@@ -688,7 +711,7 @@ class GachaNambaApp {
     brand.className = 'hud-brand';
     const title = document.createElement('span');
     title.className = 'hud-title';
-    title.textContent = 'GACHA NAMBA';
+    title.textContent = s.brandShort;
     brand.appendChild(title);
 
     if (this.scene === 'machine') {
@@ -704,7 +727,7 @@ class GachaNambaApp {
     if (this.state.freePlay) {
       const fp = document.createElement('span');
       fp.className = 'wallet-chip freeplay';
-      fp.textContent = 'FREE PLAY ∞';
+      fp.textContent = s.freePlayChip;
       wallet.appendChild(fp);
     } else {
       const bills = document.createElement('span');
@@ -814,6 +837,26 @@ class GachaNambaApp {
         this.renderDock();
       };
 
+      if (!this.isMobile) {
+        const hoverSt = this.streetRenderer.getHoveredStation();
+        const shopHint = document.createElement('div');
+        shopHint.className = 'dock-shop-status';
+        if (hoverSt?.kind === 'machine' && hoverSt.machine) {
+          const left = this.state.drums[hoverSt.machine.id]?.length ?? 0;
+          const total = getMachineDrumTotal(hoverSt.machine);
+          shopHint.textContent = `${hoverSt.machine.code} ${pickLocaleText(hoverSt.machine.title, this.state.locale)} · ¥${hoverSt.machine.priceYen} · ${s.stockLeft(left, total)}`;
+        } else if (hoverSt?.kind === 'changer') {
+          shopHint.textContent = `${s.changerTitle}：${s.changerHint}`;
+        } else if (hoverSt?.kind === 'bin') {
+          shopHint.textContent = s.emptyBinLabel;
+        } else if (hoverSt?.kind === 'soon') {
+          shopHint.textContent = `${s.comingSoonTitle} — ${s.comingSoonDesc}`;
+        } else {
+          shopHint.textContent = s.shopHoverHint;
+        }
+        this.dockBar.appendChild(shopHint);
+      }
+
       row.append(exBtn, eraBtn, weatherBtn);
 
       if (this.isMobile) {
@@ -821,7 +864,7 @@ class GachaNambaApp {
         const focusedMachine = MACHINES[this.mobileStationIndex - 1];
         if (focusedMachine) {
           enterBtn.className = 'px-btn px-btn-gold';
-          enterBtn.textContent = `${focusedMachine.code} ¥${focusedMachine.priceYen}`;
+          enterBtn.textContent = s.shopEnterBtn(focusedMachine.code, focusedMachine.priceYen);
           enterBtn.onclick = () => {
             this.audio.playUiTick();
             this.enterMachine(focusedMachine.id);
@@ -834,12 +877,30 @@ class GachaNambaApp {
       return;
     }
 
-    // Machine close-up dock
+    // Machine close-up dock with clear 4-step progress strip
     const machine = this.getActiveMachine();
     const sim = this.sims[machine.id];
     const left = sim?.capsules.length ?? 0;
     const pending = sim?.pendingRefillIds.length ?? 0;
     const total = getMachineDrumTotal(machine);
+
+    const activeStepIdx =
+      this.pullPhase === 'ready' || this.pullPhase === 'coin_rejected'
+        ? 0
+        : this.pullPhase === 'cranking'
+          ? 1
+          : this.pullPhase === 'dispensed'
+            ? 2
+            : 3;
+
+    const stepper = document.createElement('div');
+    stepper.className = 'step-trail';
+    s.stepLabels.forEach((lbl, idx) => {
+      const pill = document.createElement('span');
+      pill.className = `step-pill ${idx === activeStepIdx ? 'active' : idx < activeStepIdx ? 'done' : ''}`;
+      pill.textContent = lbl;
+      stepper.appendChild(pill);
+    });
 
     const info = document.createElement('div');
     info.className = 'dock-info';
@@ -856,7 +917,7 @@ class GachaNambaApp {
             ? `${s.stockLeft(left, total)} · ${s.lowStock}`
             : s.stockLeft(left, total);
     info.append(nameSpan, stockSpan);
-    this.dockBar.appendChild(info);
+    this.dockBar.append(stepper, info);
 
     const row = document.createElement('div');
     row.className = 'dock-row';
@@ -1149,7 +1210,7 @@ class GachaNambaApp {
     // Update renderers & draw frame
     this.ctx.imageSmoothingEnabled = false;
     if (this.scene === 'street') {
-      this.streetRenderer.update(dt, this.isMobile, this.logicalW);
+      this.streetRenderer.update(dt, this.isMobile);
       this.streetRenderer.render(
         this.ctx,
         this.logicalW,
@@ -1162,7 +1223,7 @@ class GachaNambaApp {
     } else {
       const machine = this.getActiveMachine();
       const sim = this.sims[machine.id];
-      this.machineRenderer.update(dt, this.pullPhase);
+      this.machineRenderer.update(dt);
       if (sim) {
         this.machineRenderer.render(
           this.ctx,
