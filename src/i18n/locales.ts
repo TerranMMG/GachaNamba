@@ -59,6 +59,7 @@ export interface UiStrings {
   goChangerBtn: string;
   openFlapBtn: string;
   popCapsuleBtn: string;
+  droppingHint: string;
   pendingResumeHint: string;
   pullAgainBtn: string;
   keepBtn: string;
@@ -181,6 +182,7 @@ const ZH_TW: UiStrings = {
   goChangerBtn: '去両替機',
   openFlapBtn: '推開擋板取蛋！',
   popCapsuleBtn: '點擊掰開蛋殼！',
+  droppingHint: '扭蛋滾落中…',
   pendingResumeHint: '取出口還有 1 顆未拆封的扭蛋喔！',
   pullAgainBtn: '再扭一次！',
   keepBtn: '收進收藏',
@@ -320,6 +322,7 @@ const JA: UiStrings = {
   goChangerBtn: '両替機へ',
   openFlapBtn: 'フタを押して取り出す！',
   popCapsuleBtn: 'タップでパカッと開封！',
+  droppingHint: 'カプセル落下中…',
   pendingResumeHint: '取出口に未開封カプセルが残っています！',
   pullAgainBtn: 'もう一回！',
   keepBtn: 'コレクションへ',

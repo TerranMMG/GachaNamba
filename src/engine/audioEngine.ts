@@ -363,6 +363,15 @@ export class AudioEngine {
     this.tone(pitch, 'triangle', 0.055, 0.075, undefined, pitch * 1.35);
   }
 
+  playChuteBounce(intensity = 1): void {
+    if (!this.sfxEnabled) return;
+    this.unlock();
+    const amp = Math.max(0.15, Math.min(1.2, intensity));
+    // Hollow plastic capsule knock against the curved tunnel chute
+    this.tone(360, 'triangle', 0.065, 0.12 * amp, undefined, 175);
+    this.noiseBurst(0.04, 1650, 0.09 * amp, 0.004);
+  }
+
   playBinClatter(): void {
     if (!this.sfxEnabled) return;
     this.unlock();

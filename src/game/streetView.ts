@@ -11,7 +11,6 @@ import {
 } from '../content/artAssets.ts';
 import { ERAS, WEATHERS } from '../content/eras.ts';
 import { MACHINES } from '../content/machines/index.ts';
-import { getMachineDrumTotal } from '../content/machines/schema.ts';
 import type { MachineDefinition } from '../content/machines/schema.ts';
 import type { DrumSimulation } from '../engine/capsulePhysics.ts';
 import type { LabelLayer } from '../engine/labelLayer.ts';
@@ -165,10 +164,10 @@ export class StreetViewRenderer {
       stations.push({
         kind: 'changer',
         id: 'changer',
-        x: 101,
-        y: floorY - 120,
-        w: 46,
-        h: 120,
+        x: 136,
+        y: floorY - 118,
+        w: 44,
+        h: 118,
       });
 
       const numCols = 5;
@@ -439,9 +438,9 @@ export class StreetViewRenderer {
 
     // ── 4. Harmonized 3/4 Coin Exchanger & Recycle Station ────────────
     if (changerSt) {
-      // Soft inward wall cast shadow onto the crimson/cream corner + individual floor contact & bounce
-      fillPx(ctx, changerSt.x + changerSt.w - 2, changerSt.y + 3, 6, floorY - changerSt.y - 3, 'rgba(18, 14, 28, 0.34)');
-      fillPx(ctx, changerSt.x + 2, changerSt.y - 2, changerSt.w - 2, 3, 'rgba(18, 14, 28, 0.18)');
+      // Soft crevice shadow between changer (x+w=180) and Bandai bank (185) + individual floor contact & bounce
+      fillPx(ctx, mobile ? changerSt.x + changerSt.w - 2 : 179, changerSt.y + 3, 6, floorY - changerSt.y - 3, 'rgba(24, 22, 34, 0.30)');
+      fillPx(ctx, changerSt.x + 2, changerSt.y - 2, changerSt.w - 2, 3, 'rgba(18, 14, 28, 0.16)');
       drawFloorGrounding(changerSt.x, changerSt.w, '#5a8a92', 0.11);
       this.drawRealChanger(ctx, labels, changerSt, state, timeSec, this.hoveredId === changerSt.id, mobile, applyFgWash);
     }
@@ -503,8 +502,8 @@ export class StreetViewRenderer {
       h: a.poster.h * tileH,
     };
 
-    // Inner dome chamber behind transparent chassis cutout
-    drawDitherRect(ctx, dome.x, dome.y, dome.w, dome.h, '#465475', '#21283d', 2);
+    // Inner dome chamber behind transparent chassis cutout (soft warm recessed acrylic depth)
+    drawDitherRect(ctx, dome.x, dome.y, dome.w, dome.h, '#535d6e', '#323948', 2);
     if (machine && sim) {
       const itemMap = new Map(machine.items.map((it) => [it.id, it]));
       for (const c of sim.capsules.slice(0, isMobileSize ? 22 : 14)) {
@@ -521,10 +520,10 @@ export class StreetViewRenderer {
         fillPx(ctx, posterRect.x, posterRect.y, posterRect.w, posterRect.h, machine.theme.dpBgTop);
       }
     } else if (isSoonSlot) {
-      fillPx(ctx, posterRect.x, posterRect.y, posterRect.w, posterRect.h, '#fff8e6');
+      fillPx(ctx, posterRect.x, posterRect.y, posterRect.w, posterRect.h, '#ede8da');
       labels.drawText(s.canvasSoon, posterRect.x + posterRect.w / 2, posterRect.y + posterRect.h / 2, {
         size: isMobileSize ? 11 : 6.6,
-        color: '#b83244',
+        color: '#a83645',
         align: 'center',
         baseline: 'middle',
         bold: true,
@@ -536,21 +535,37 @@ export class StreetViewRenderer {
       }
     }
 
+    // Curved translucent clear-acrylic dome glass sheen over poster & capsules
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(dome.x, dome.y, dome.w, dome.h);
+    ctx.clip();
+    fillPx(ctx, dome.x, dome.y, dome.w, Math.max(4, dome.h * 0.16), 'rgba(244, 242, 234, 0.14)');
+    ctx.fillStyle = 'rgba(255, 252, 245, 0.11)';
+    ctx.beginPath();
+    ctx.moveTo(dome.x + dome.w * 0.12, dome.y);
+    ctx.lineTo(dome.x + dome.w * 0.30, dome.y);
+    ctx.lineTo(dome.x + dome.w * 0.08, dome.y + dome.h);
+    ctx.lineTo(dome.x - dome.w * 0.04, dome.y + dome.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
     // Stamp dedicated seamless upper/lower Bandai Capsule Station sprite over the dome
     if (chassisImg) {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(chassisImg, x, y, w, tileH);
     }
 
-    // Static white turn-knob inside blue ring
+    // Static warm-ivory turn-knob inside blue ring
     const kx = x + a.crank.cx * w;
     const ky = y + a.crank.cy * tileH;
     const kh = a.crank.innerR * w - 1;
-    drawBevelBox(ctx, kx - kh, ky - (isMobileSize ? 4 : 2.2), kh * 2, isMobileSize ? 8 : 4.5, '#fafbfe', '#ffffff', '#b8c2d4', '#636c82');
+    drawBevelBox(ctx, kx - kh, ky - (isMobileSize ? 4 : 2.2), kh * 2, isMobileSize ? 8 : 4.5, '#e4dfd1', '#f0ece0', '#aba697', '#5a5e6d');
 
     // Dim non-playable neighbor machines gently so #05 & #06 POP immediately!
     if (!playable && !isSoonSlot) {
-      fillPx(ctx, x, y, w, tileH, 'rgba(26, 28, 48, 0.22)');
+      fillPx(ctx, x, y, w, tileH, 'rgba(30, 31, 46, 0.18)');
     }
 
     // Unified gentle era/weather ambient wash so foreground matches room lighting
@@ -563,46 +578,28 @@ export class StreetViewRenderer {
 
     if (playable && machine) {
       const remaining = state.drums[machine.id]?.length ?? 0;
-      const total = getMachineDrumTotal(machine);
       const progress = getMachineProgress(state, machine);
 
       // Anchor yellow price badge cleanly along the upper-to-lower interlocking lip
       labels.drawBadge(`${machine.code} ¥${machine.priceYen}`, x + w / 2, y + 2, {
         size: isMobileSize ? 8.5 : 5.9,
-        color: '#1a1129',
-        bg: '#ffe45e',
-        border: '#1a1129',
+        color: '#2c2e38',
+        bg: '#f0d864',
+        border: '#2c2e38',
         padX: 2.5,
         padY: 0.7,
       });
 
+      // Keep store view clean: show ONLY physical sold-out plate when empty (no stock numbers!)
       if (remaining === 0) {
         labels.drawBadge(s.canvasSoldOut, x + w / 2, dome.y + dome.h * 0.72, {
           size: isMobileSize ? 8.5 : 6.0,
           color: '#ffffff',
-          bg: '#d12640',
-          border: '#590b18',
+          bg: '#c73246',
+          border: '#591622',
           padX: 2.5,
           padY: 0.8,
         });
-      } else if (remaining <= 4) {
-        labels.drawBadge(`${s.canvasLowStock}${remaining}`, x + w / 2, dome.y + dome.h - 4, {
-          size: isMobileSize ? 7.5 : 5.4,
-          color: '#1a1129',
-          bg: '#ffe45e',
-          padX: 2,
-          padY: 0.5,
-        });
-      } else {
-        drawPixelAscii(
-          ctx,
-          `${remaining}/${total}`,
-          Math.round(x + w - (isMobileSize ? 5 : 3)),
-          Math.round(y + tileH - (isMobileSize ? 18 : 13)),
-          '#2b3145',
-          1,
-          'right',
-        );
       }
 
       if (progress.complete) {

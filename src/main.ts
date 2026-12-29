@@ -455,6 +455,7 @@ class GachaNambaApp {
     this.coinsInsertedYen = 0;
     this.lastPullMeta = null;
     this.crank.reset(false);
+    this.machineRenderer.clearCapsuleDrop();
 
     // Resume an unopened capsule left in the tray (zero lost pulls, zero spoilers!)
     const pendingItemId = this.state.pendingCapsules[machineId];
@@ -481,6 +482,7 @@ class GachaNambaApp {
     this.holdTurning = false;
     this.keyTurning = false;
     this.crank.reset(false);
+    this.machineRenderer.clearCapsuleDrop();
     this.revealEl.hidden = true;
     this.renderUI();
   }
@@ -601,6 +603,7 @@ class GachaNambaApp {
 
         // Place CLOSED capsule in chute tray — strictly do NOT spoil booklet/lineup yet!
         this.activeItem = item;
+        this.machineRenderer.startCapsuleDrop(item, dropped.x, dropped.y, dropped.angle);
         this.state = dispenseCapsuleFromDrum(this.state, machine.id, item.id);
         this.audio.playSnapRelease();
         this.machineRenderer.triggerShake(0.9, 0.1);
@@ -610,7 +613,7 @@ class GachaNambaApp {
         this.holdTurning = false;
         this.keyTurning = false;
         if (this.activeItem) {
-          this.pullPhase = 'dispensed';
+          this.pullPhase = this.machineRenderer.isCapsuleDropping() ? 'dispensing' : 'dispensed';
         } else {
           this.pullPhase = 'ready';
         }
@@ -661,6 +664,7 @@ class GachaNambaApp {
     this.pullPhase = 'ready';
     this.coinsInsertedYen = 0;
     this.crank.reset(false);
+    this.machineRenderer.clearCapsuleDrop();
     this.renderUI();
   }
 
@@ -911,7 +915,7 @@ class GachaNambaApp {
         ? 0
         : this.pullPhase === 'cranking'
           ? 1
-          : this.pullPhase === 'dispensed'
+          : this.pullPhase === 'dispensing' || this.pullPhase === 'dispensed'
             ? 2
             : 3;
 
@@ -996,6 +1000,12 @@ class GachaNambaApp {
         });
         row.appendChild(holdBtn);
       }
+    } else if (this.pullPhase === 'dispensing') {
+      const waitBtn = document.createElement('button');
+      waitBtn.className = 'px-btn px-btn-lg';
+      waitBtn.disabled = true;
+      waitBtn.textContent = s.droppingHint;
+      row.appendChild(waitBtn);
     } else if (this.pullPhase === 'dispensed') {
       const openBtn = document.createElement('button');
       openBtn.className = 'px-btn px-btn-gold px-btn-lg';
@@ -1192,6 +1202,7 @@ class GachaNambaApp {
         this.activeItem = null;
         this.lastPullMeta = null;
         this.modal = 'none';
+        this.machineRenderer.clearCapsuleDrop();
         this.persist();
         this.renderUI();
       },
@@ -1247,7 +1258,13 @@ class GachaNambaApp {
     } else {
       const machine = this.getActiveMachine();
       const sim = this.sims[machine.id];
-      this.machineRenderer.update(dt);
+      this.machineRenderer.update(dt, {
+        onChuteBounce: (intensity) => this.audio.playChuteBounce(intensity),
+      });
+      if (this.pullPhase === 'dispensing' && !this.machineRenderer.isCapsuleDropping()) {
+        this.pullPhase = 'dispensed';
+        this.renderUI();
+      }
       if (sim) {
         this.machineRenderer.render(
           this.ctx,

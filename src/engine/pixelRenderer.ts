@@ -137,6 +137,31 @@ export function drawPixelCircle(
   }
 }
 
+function shadeRgb(rgb: [number, number, number], factor: number): [number, number, number] {
+  return [
+    Math.max(0, Math.min(255, Math.round(rgb[0] * factor))),
+    Math.max(0, Math.min(255, Math.round(rgb[1] * factor))),
+    Math.max(0, Math.min(255, Math.round(rgb[2] * factor))),
+  ];
+}
+
+function blendRgb(
+  a: [number, number, number],
+  b: [number, number, number],
+  t: number,
+): [number, number, number] {
+  return [
+    Math.max(0, Math.min(255, Math.round(a[0] + (b[0] - a[0]) * t))),
+    Math.max(0, Math.min(255, Math.round(a[1] + (b[1] - a[1]) * t))),
+    Math.max(0, Math.min(255, Math.round(a[2] + (b[2] - a[2]) * t))),
+  ];
+}
+
+function rgbStr(rgb: [number, number, number], alpha = 1): string {
+  if (alpha >= 1) return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
+}
+
 export function drawPixelCapsule(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -146,12 +171,30 @@ export function drawPixelCapsule(
   angleRad = 0,
   timeSec = 0,
 ): void {
-  const r = Math.max(4, Math.round(radius));
+  const r = Math.max(3, Math.round(radius));
   const icx = Math.round(cx);
   const icy = Math.round(cy);
 
-  // Outer pixel outline
-  drawPixelCircle(ctx, icx, icy, r + 1, '#181029');
+  const slate: [number, number, number] = [68, 72, 86];
+  const warmWhite: [number, number, number] = [255, 252, 244];
+  const frostTint: [number, number, number] = [236, 244, 248];
+
+  const baseTop = hexToRgb(shell.topColor);
+  const baseBot = hexToRgb(shell.bottomColor);
+  const topMidRgb = shell.translucent ? blendRgb(baseTop, frostTint, 0.18) : baseTop;
+  const botMidRgb = baseBot;
+
+  // Soft color-tinted plastic rim outlines (no harsh pitch-black halo!)
+  const topRim = rgbStr(blendRgb(shadeRgb(topMidRgb, 0.50), slate, 0.28));
+  const botRim = rgbStr(blendRgb(shadeRgb(botMidRgb, 0.50), slate, 0.28));
+  const topMid = rgbStr(topMidRgb, shell.translucent ? 0.90 : 1);
+  const botMid = rgbStr(botMidRgb);
+  const topShade = rgbStr(shadeRgb(topMidRgb, 0.76));
+  const botShade = rgbStr(shadeRgb(botMidRgb, 0.76));
+  const topHi = rgbStr(blendRgb(topMidRgb, warmWhite, 0.36));
+  const botHi = rgbStr(blendRgb(botMidRgb, warmWhite, 0.30));
+  const seamDark = rgbStr(blendRgb(shadeRgb(botMidRgb, 0.70), slate, 0.20));
+  const seamLight = rgbStr(blendRgb(topMidRgb, [255, 255, 255], 0.35));
 
   const cos = Math.cos(angleRad);
   const sin = Math.sin(angleRad);
@@ -159,51 +202,48 @@ export function drawPixelCapsule(
   for (let dy = -r; dy <= r; dy += 1) {
     const span = Math.floor(Math.sqrt(r * r - dy * dy + 0.35));
     for (let dx = -span; dx <= span; dx += 1) {
-      // Rotate into capsule local coordinates
       const lx = dx * cos + dy * sin;
       const ly = -dx * sin + dy * cos;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const isTop = ly < 0;
 
-      let color: string;
-      if (Math.abs(ly) < 0.75) {
-        color = '#241a3d';
-      } else if (ly < 0) {
-        color = shell.topColor;
-      } else {
-        color = shell.bottomColor;
-      }
-
-      // Bottom-right shading crescent for plump 3D arcade look
-      const distNorm = Math.sqrt(dx * dx + dy * dy) / r;
-      if (distNorm > 0.78 && dx * 0.6 + dy * 0.8 > 0.3) {
-        ctx.fillStyle = 'rgba(18, 10, 38, 0.32)';
+      if (dist > r - 0.9) {
+        ctx.fillStyle = isTop ? topRim : botRim;
         ctx.fillRect(icx + dx, icy + dy, 1, 1);
         continue;
       }
 
-      if (shell.translucent && ly < -0.75) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      if (Math.abs(ly) < 0.75) {
+        ctx.fillStyle = ly >= 0 ? seamDark : seamLight;
         ctx.fillRect(icx + dx, icy + dy, 1, 1);
-        ctx.globalAlpha = 0.86;
-        ctx.fillStyle = color;
-        ctx.fillRect(icx + dx, icy + dy, 1, 1);
-        ctx.globalAlpha = 1;
-      } else {
-        ctx.fillStyle = color;
-        ctx.fillRect(icx + dx, icy + dy, 1, 1);
+        continue;
       }
 
-      // Tiny inner mystery silhouette hint for translucent tops
-      if (shell.translucent && ly < -1.2 && Math.abs(lx) < r * 0.42 && ly > -r * 0.68) {
-        ctx.fillStyle = 'rgba(30, 18, 56, 0.25)';
+      const lightProj = dx * 0.55 + dy * 0.75;
+      if (lightProj > r * 0.38) {
+        ctx.fillStyle = isTop ? topShade : botShade;
+      } else if (lightProj < -r * 0.28) {
+        ctx.fillStyle = isTop ? topHi : botHi;
+      } else {
+        ctx.fillStyle = isTop ? topMid : botMid;
+      }
+      ctx.fillRect(icx + dx, icy + dy, 1, 1);
+
+      // Subtle frosted interior mystery silhouette hint for translucent upper domes
+      if (shell.translucent && ly < -1.1 && Math.abs(lx) < r * 0.42 && ly > -r * 0.68) {
+        ctx.fillStyle = 'rgba(56, 62, 82, 0.16)';
         ctx.fillRect(icx + dx, icy + dy, 1, 1);
       }
     }
   }
 
-  // Crisp top-left curved specular glint
-  const glintOff = Math.max(1, Math.floor(r * 0.42));
+  // Crisp top-left curved specular glint arc
+  const glintOff = Math.max(1, Math.floor(r * 0.40));
   fillPx(ctx, icx - glintOff, icy - glintOff - 1, Math.max(2, Math.floor(r * 0.32)), 1, '#ffffff');
-  fillPx(ctx, icx - glintOff - 1, icy - glintOff, 1, Math.max(2, Math.floor(r * 0.28)), '#ffffff');
+  fillPx(ctx, icx - glintOff - 1, icy - glintOff, 1, Math.max(1, Math.floor(r * 0.28)), 'rgba(255,255,255,0.85)');
+  if (r >= 8) {
+    fillPx(ctx, icx + Math.floor(r * 0.36), icy + Math.floor(r * 0.46), 1, 1, 'rgba(255, 248, 232, 0.65)');
+  }
 
   // Animated glitter flecks for SECRET capsules
   if (shell.glitter) {

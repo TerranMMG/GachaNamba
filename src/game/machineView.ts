@@ -25,9 +25,27 @@ export type PullPhase =
   | 'ready'
   | 'coin_rejected'
   | 'cranking'
+  | 'dispensing'
   | 'dispensed'
   | 'opening'
   | 'revealed';
+
+interface CapsuleDropState {
+  item: CapsuleItemDefinition;
+  elapsed: number;
+  domeStartX: number;
+  domeStartY: number;
+  domeAngle: number;
+  chuteX: number;
+  chuteY: number;
+  chuteVx: number;
+  chuteVy: number;
+  chuteAngle: number;
+  chuteVa: number;
+  bounces: number;
+  rattlePlayed: boolean;
+  settled: boolean;
+}
 
 export interface MachineHitAreas {
   coinSlot: { x: number; y: number; w: number; h: number };
@@ -96,6 +114,39 @@ export class MachineViewRenderer {
   flashAlpha = 0;
   flashColor = '#ffffff';
   confetti: ConfettiParticle[] = [];
+  private activeDrop: CapsuleDropState | null = null;
+
+  startCapsuleDrop(
+    item: CapsuleItemDefinition,
+    startDomeX: number,
+    startDomeY: number,
+    startAngle: number,
+  ): void {
+    this.activeDrop = {
+      item,
+      elapsed: 0,
+      domeStartX: startDomeX,
+      domeStartY: startDomeY,
+      domeAngle: startAngle,
+      chuteX: 0.24,
+      chuteY: -1.55,
+      chuteVx: -0.68,
+      chuteVy: 2.2,
+      chuteAngle: startAngle + 1.4,
+      chuteVa: -8.5,
+      bounces: 0,
+      rattlePlayed: false,
+      settled: false,
+    };
+  }
+
+  clearCapsuleDrop(): void {
+    this.activeDrop = null;
+  }
+
+  isCapsuleDropping(): boolean {
+    return Boolean(this.activeDrop && !this.activeDrop.settled);
+  }
 
   triggerShake(mag: number, duration = 0.1): void {
     this.shakeMag = Math.min(2.0, Math.max(this.shakeMag, mag));
@@ -147,13 +198,69 @@ export class MachineViewRenderer {
     }
   }
 
-  update(dt: number): void {
+  update(dt: number, callbacks?: { onChuteBounce?: (intensity: number) => void }): void {
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
       if (this.shakeTime === 0) this.shakeMag = 0;
     }
     if (this.coinDropAnim > 0) this.coinDropAnim = Math.max(0, this.coinDropAnim - dt);
     if (this.flashAlpha > 0) this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2.1);
+
+    // 3-stage physical capsule drop & multi-bounce chute simulation
+    if (this.activeDrop && !this.activeDrop.settled) {
+      const drop = this.activeDrop;
+      drop.elapsed += dt;
+
+      if (drop.elapsed >= 0.36 && !drop.rattlePlayed) {
+        drop.rattlePlayed = true;
+        callbacks?.onChuteBounce?.(0.32);
+      }
+
+      if (drop.elapsed >= 0.44) {
+        drop.chuteVy += 26.0 * dt;
+        drop.chuteY += drop.chuteVy * dt;
+        drop.chuteX += drop.chuteVx * dt;
+        drop.chuteAngle += drop.chuteVa * dt;
+
+        // Gently guide toward center of curved bottom pocket
+        drop.chuteX *= Math.max(0, 1 - dt * 2.2);
+        drop.chuteVx *= Math.max(0, 1 - dt * 1.4);
+
+        if (drop.chuteY >= 0.26) {
+          drop.chuteY = 0.26;
+          if (drop.bounces === 0) {
+            drop.chuteVy = -Math.abs(drop.chuteVy) * 0.42;
+            drop.chuteVx *= 0.62;
+            drop.chuteVa *= 0.58;
+            drop.bounces = 1;
+            callbacks?.onChuteBounce?.(0.95);
+            this.triggerShake(0.55, 0.07);
+          } else if (drop.bounces === 1) {
+            drop.chuteVy = -Math.abs(drop.chuteVy) * 0.34;
+            drop.chuteVx *= 0.45;
+            drop.chuteVa *= 0.45;
+            drop.bounces = 2;
+            callbacks?.onChuteBounce?.(0.48);
+          } else {
+            drop.chuteVy = 0;
+            drop.chuteVx = 0;
+            drop.chuteVa = 0;
+            drop.chuteX = 0;
+            drop.settled = true;
+          }
+        }
+      }
+
+      // Safety cap so phase can never stall on backgrounded/slow tabs
+      if (drop.elapsed >= 1.15) {
+        drop.chuteX = 0;
+        drop.chuteY = 0.26;
+        drop.chuteVx = 0;
+        drop.chuteVy = 0;
+        drop.chuteVa = 0;
+        drop.settled = true;
+      }
+    }
 
     for (let i = this.confetti.length - 1; i >= 0; i -= 1) {
       const p = this.confetti[i];
@@ -311,6 +418,25 @@ export class MachineViewRenderer {
       const px = dome.x + dome.w / 2 + c.x * ((dome.w - 22) * 0.46);
       const py = chamTop + chamH / 2 + c.y * (chamH * 0.45);
       drawPixelCapsule(ctx, px, py, capsuleR, item.shell, c.angle, timeSec);
+    }
+
+    // Stage 1: Dropping capsule accelerates smoothly down out of the dome funnel opening
+    if (this.activeDrop && this.activeDrop.elapsed < 0.30) {
+      const t = Math.min(1, this.activeDrop.elapsed / 0.28);
+      const easeIn = t * t;
+      const normX = this.activeDrop.domeStartX * (1 - 0.75 * easeIn);
+      const normY = this.activeDrop.domeStartY + (1.55 - this.activeDrop.domeStartY) * easeIn;
+      const dx = dome.x + dome.w / 2 + normX * ((dome.w - 22) * 0.46);
+      const dy = chamTop + chamH / 2 + normY * (chamH * 0.45);
+      drawPixelCapsule(
+        ctx,
+        dx,
+        dy,
+        capsuleR,
+        this.activeDrop.item.shell,
+        this.activeDrop.domeAngle + t * 2.8,
+        timeSec,
+      );
     }
 
     // Glossy mounted Product Ad Poster (uses Nano Banana artwork PNG when ready!)
@@ -495,17 +621,71 @@ export class MachineViewRenderer {
     ctx.restore();
 
     // ── 8. Bottom-Left Circular Tunnel Dispense Hole + Unopened Capsule ─
-    if (phase === 'dispensed' && activeItem) {
-      const bounce = Math.abs(Math.sin(timeSec * 6)) * 3;
-      drawPixelCapsule(ctx, chuteCx, chuteCy + 5 - bounce, mobile ? 20 : 12, activeItem.shell, 0.18, timeSec);
-      labels.drawBadge(s.canvasTake, chuteCx, chuteCy - chuteR - 9, {
-        size: mobile ? 10.5 : 8.5,
-        color: '#1a1129',
-        bg: '#ffe45e',
-        border: '#1a1129',
-        padX: 5,
-        padY: 1.5,
-      });
+    const pocketCapR = mobile ? 19 : 11;
+    const drawPocketShadow = (sx: number, distToFloorNorm: number): void => {
+      const proximity = Math.max(0.18, Math.min(1, 1 - distToFloorNorm * 0.65));
+      ctx.save();
+      ctx.fillStyle = `rgba(6, 7, 16, ${0.52 * proximity})`;
+      ctx.beginPath();
+      ctx.ellipse(
+        sx,
+        chuteCy + chuteR * 0.26 + pocketCapR * 0.78,
+        pocketCapR * (0.55 + 0.45 * proximity),
+        Math.max(2, pocketCapR * 0.28 * proximity),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const showDroppingInChute = Boolean(this.activeDrop && this.activeDrop.elapsed >= 0.44);
+    const showRestingInChute = !showDroppingInChute && phase === 'dispensed' && Boolean(activeItem);
+
+    if (showDroppingInChute || showRestingInChute) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(chuteCx, chuteCy, chuteR * 0.96, 0, Math.PI * 2);
+      ctx.clip();
+
+      if (showDroppingInChute && this.activeDrop) {
+        const cx = chuteCx + this.activeDrop.chuteX * chuteR;
+        const cy = chuteCy + this.activeDrop.chuteY * chuteR;
+        drawPocketShadow(cx, Math.max(0, 0.26 - this.activeDrop.chuteY));
+        drawPixelCapsule(
+          ctx,
+          cx,
+          cy,
+          pocketCapR,
+          this.activeDrop.item.shell,
+          this.activeDrop.chuteAngle,
+          timeSec,
+        );
+      } else if (activeItem) {
+        // Calmly resting capsule nestled in the pocket floor (zero perpetual floating!)
+        const restAngle = this.activeDrop ? this.activeDrop.chuteAngle : 0.18;
+        drawPocketShadow(chuteCx, 0);
+        drawPixelCapsule(ctx, chuteCx, chuteCy + chuteR * 0.26, pocketCapR, activeItem.shell, restAngle, timeSec);
+        if (Math.floor(timeSec * 2.5) % 4 === 0) {
+          drawPixelSparkle(ctx, chuteCx - pocketCapR * 0.45, chuteCy + chuteR * 0.26 - pocketCapR * 0.52, 2.5, '#fff4b8');
+        }
+      }
+
+      // Upper dark tunnel hood overhang shadow so capsule visibly drops out from beneath the chute roof
+      fillPx(ctx, chuteCx - chuteR, chuteCy - chuteR, chuteR * 2, chuteR * 0.48, 'rgba(8, 10, 20, 0.52)');
+      ctx.restore();
+
+      if (phase === 'dispensed') {
+        labels.drawBadge(s.canvasTake, chuteCx, chuteCy - chuteR - 9, {
+          size: mobile ? 10.5 : 8.5,
+          color: '#2c2e38',
+          bg: '#f0d864',
+          border: '#2c2e38',
+          padX: 5,
+          padY: 1.5,
+        });
+      }
     } else {
       labels.drawText(s.canvasPush, chuteCx, chuteCy + 4, {
         size: mobile ? 11.5 : 8.5,
