@@ -1,4 +1,4 @@
-import type { CrtMode, LocaleCode, Rarity, ShelfBackdrop } from '../content/machines/schema.ts';
+import type { CrtMode, EraId, LocaleCode, Rarity, ShelfBackdrop } from '../content/machines/schema.ts';
 
 export interface UiStrings {
   pageTitle: string;
@@ -18,7 +18,6 @@ export interface UiStrings {
   freePlayOff: string;
   langModeGroup: string;
   saveGroup: string;
-  eraLabel: string;
   weatherLabel: string;
   crtLabel: string;
   audioLabel: string;
@@ -104,7 +103,7 @@ export interface UiStrings {
   shopHoverHint: string;
   shopEnterBtn: (code: string, price: number) => string;
   signShopTitle: string;
-  signEraSub: Record<'1985' | '1992' | '1998', string>;
+  signEraSub: Record<EraId, string>;
   canvasChanger: string;
   canvasChangerSub: string;
   canvasTopUp: string;
@@ -153,8 +152,7 @@ const ZH_TW: UiStrings = {
   freePlayOff: '一般投幣模式',
   langModeGroup: '語言與模式',
   saveGroup: '存檔管理',
-  eraLabel: '年代氛圍',
-  weatherLabel: '窗外天氣',
+  weatherLabel: '時間氛圍',
   crtLabel: '螢幕濾鏡',
   audioLabel: '聲音',
   langToggle: '日本語',
@@ -253,9 +251,7 @@ const ZH_TW: UiStrings = {
   shopEnterBtn: (code, price) => `進入 ${code}（¥${price}）`,
   signShopTitle: '難波扭蛋館',
   signEraSub: {
-    '1985': '昭和電氣街',
     '1992': '黃金電氣街',
-    '1998': '世紀末電氣街',
   },
   canvasChanger: '両替機',
   canvasChangerSub: '千円→百円',
@@ -305,8 +301,7 @@ const JA: UiStrings = {
   freePlayOff: '通常コイン式',
   langModeGroup: '言語・モード',
   saveGroup: 'セーブ管理',
-  eraLabel: '時代ムード',
-  weatherLabel: '外の天気',
+  weatherLabel: '時間帯ムード',
   crtLabel: '画面モード',
   audioLabel: 'サウンド',
   langToggle: '繁體中文',
@@ -405,9 +400,7 @@ const JA: UiStrings = {
   shopEnterBtn: (code, price) => `${code} で遊ぶ（¥${price}）`,
   signShopTitle: 'ガチャ難波',
   signEraSub: {
-    '1985': '昭和でんでんタウン',
     '1992': '黄金でんでんタウン',
-    '1998': '世紀末でんでんタウン',
   },
   canvasChanger: '両替機',
   canvasChangerSub: '千円→百円',

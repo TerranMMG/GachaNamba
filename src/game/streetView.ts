@@ -245,25 +245,9 @@ export class StreetViewRenderer {
       drawDitherRect(ctx, 0, 0, width, height, '#6d7382', '#393e4f', 2);
     }
 
-    // Subtle Era / Weather indoor lighting grading (preserves rich 82–99 mood!)
-    const eraTint =
-      state.era === '1985'
-        ? 'rgba(255, 198, 120, 0.14)'
-        : state.era === '1998'
-          ? 'rgba(130, 225, 255, 0.08)'
-          : 'rgba(255, 110, 190, 0.04)';
-    const fgEraWash =
-      state.era === '1985'
-        ? 'rgba(255, 198, 120, 0.045)'
-        : state.era === '1998'
-          ? 'rgba(130, 225, 255, 0.025)'
-          : 'rgba(255, 110, 190, 0.015)';
-    fillPx(ctx, 0, 0, width, height, eraTint);
-    if (state.weather === 'sunset') {
-      fillPx(ctx, 0, 0, width, height, 'rgba(255, 122, 64, 0.12)');
-    } else if (state.weather === 'rain_night') {
-      fillPx(ctx, 0, 0, width, height, 'rgba(18, 24, 62, 0.16)');
-    }
+    // Data-driven time-of-day indoor lighting wash (1992 Golden Bubble era)
+    const fgEraWash = weather.fgWash;
+    fillPx(ctx, 0, 0, width, height, weather.bgWash);
 
     // ── 2. Overhead Indoor Store Signboard ────────────────────────────
     const signW = mobile ? 264 : 268;
@@ -272,6 +256,14 @@ export class StreetViewRenderer {
     const signH = mobile ? 52 : 42;
     fillPx(ctx, signX + 20, 0, 3, signY, '#242230');
     fillPx(ctx, signX + signW - 23, 0, 3, signY, '#242230');
+    if (weather.signGlowAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = weather.signGlowAlpha * 0.48;
+      fillPx(ctx, signX - 5, signY - 4, signW + 10, signH + 8, era.signBorder);
+      ctx.globalAlpha = weather.signGlowAlpha * 0.22;
+      fillPx(ctx, signX - 10, signY - 8, signW + 20, signH + 16, era.signBorder);
+      ctx.restore();
+    }
     drawBevelBox(ctx, signX, signY, signW, signH, era.signBg, era.signBorder, '#120b1f', '#0d0917');
     labels.drawText(s.signShopTitle, width / 2, signY + (mobile ? 19 : 16), {
       size: mobile ? 19 : 17,
@@ -369,14 +361,9 @@ export class StreetViewRenderer {
       ctx.globalAlpha = 1;
     };
 
-    // Helper for gentle unified era/weather ambient wash over foreground fixtures
+    // Helper for gentle unified time-of-day ambient wash over foreground fixtures
     const applyFgWash = (fx: number, fy: number, fw: number, fh: number): void => {
       fillPx(ctx, fx, fy, fw, fh, fgEraWash);
-      if (state.weather === 'sunset') {
-        fillPx(ctx, fx, fy, fw, fh, 'rgba(255, 122, 64, 0.036)');
-      } else if (state.weather === 'rain_night') {
-        fillPx(ctx, fx, fy, fw, fh, 'rgba(18, 24, 62, 0.052)');
-      }
     };
 
     // ── 3. Flush Zero-Gap 2-Tier Bandai Capsule Station Wall! ─────────
@@ -516,11 +503,55 @@ export class StreetViewRenderer {
       this.drawRealRecycleBin(ctx, labels, binSt, this.hoveredId === binSt.id, mobile, state, applyFgWash);
     }
 
-    // Subtle overhead floor bounce sheen at rain_night
+    // Gentle warm amber marquee glow on changer in twilight / night / midnight moods
+    if (changerSt && weather.signGlowAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = weather.signGlowAlpha * 0.28;
+      fillPx(ctx, changerSt.x - 4, changerSt.y + 4, changerSt.w + 8, Math.round(changerSt.h * 0.24), '#ffd46e');
+      ctx.restore();
+    }
+
+    // Data-driven granite floor bounce reflections (supports dual neon bounce in dusk_neon / rain_night!)
     if (weather.puddleAlpha > 0) {
+      const gx = mobile ? 20 : 185;
+      const gw = mobile ? width - 40 : 260;
       ctx.globalAlpha = weather.puddleAlpha * 0.22;
-      fillPx(ctx, mobile ? 20 : 185, floorY + 8, mobile ? width - 40 : 260, 4, '#7cf7e4');
+      if (weather.floorGlowSecondary) {
+        const half = Math.round(gw / 2);
+        fillPx(ctx, gx, floorY + 8, half, 4, weather.floorGlowColor);
+        fillPx(ctx, gx + half, floorY + 8, gw - half, 4, weather.floorGlowSecondary);
+        ctx.globalAlpha = weather.puddleAlpha * 0.11;
+        fillPx(ctx, gx + 12, floorY + 13, half - 10, 3, weather.floorGlowColor);
+        fillPx(ctx, gx + half + 6, floorY + 13, gw - half - 18, 3, weather.floorGlowSecondary);
+      } else {
+        fillPx(ctx, gx, floorY + 8, gw, 4, weather.floorGlowColor);
+        ctx.globalAlpha = weather.puddleAlpha * 0.10;
+        fillPx(ctx, gx + 16, floorY + 13, gw - 32, 3, weather.floorGlowColor);
+      }
       ctx.globalAlpha = 1;
+    }
+
+    // Soft edge atmosphere vignette for sunset / twilight / rainy night / midnight moods
+    if (weather.vignetteAlpha > 0) {
+      ctx.save();
+      const topGrad = ctx.createLinearGradient(0, 0, 0, Math.round(height * 0.34));
+      topGrad.addColorStop(0, `rgba(8, 10, 26, ${weather.vignetteAlpha})`);
+      topGrad.addColorStop(1, 'rgba(8, 10, 26, 0)');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, width, Math.round(height * 0.34));
+
+      const leftGrad = ctx.createLinearGradient(0, 0, Math.round(width * 0.18), 0);
+      leftGrad.addColorStop(0, `rgba(8, 10, 26, ${weather.vignetteAlpha * 0.85})`);
+      leftGrad.addColorStop(1, 'rgba(8, 10, 26, 0)');
+      ctx.fillStyle = leftGrad;
+      ctx.fillRect(0, 0, Math.round(width * 0.18), height);
+
+      const rightGrad = ctx.createLinearGradient(width, 0, width - Math.round(width * 0.18), 0);
+      rightGrad.addColorStop(0, `rgba(8, 10, 26, ${weather.vignetteAlpha * 0.85})`);
+      rightGrad.addColorStop(1, 'rgba(8, 10, 26, 0)');
+      ctx.fillStyle = rightGrad;
+      ctx.fillRect(width - Math.round(width * 0.18), 0, Math.round(width * 0.18), height);
+      ctx.restore();
     }
 
     // Floating coin burst from bill exchanger
@@ -635,13 +666,8 @@ export class StreetViewRenderer {
       fillPx(ctx, x, y, w, tileH, 'rgba(30, 31, 46, 0.18)');
     }
 
-    // Unified gentle era/weather ambient wash so foreground matches room lighting
+    // Unified gentle time-of-day ambient wash so foreground matches room lighting
     fillPx(ctx, x, y, w, tileH, fgEraWash);
-    if (state.weather === 'sunset') {
-      fillPx(ctx, x, y, w, tileH, 'rgba(255, 122, 64, 0.036)');
-    } else if (state.weather === 'rain_night') {
-      fillPx(ctx, x, y, w, tileH, 'rgba(18, 24, 62, 0.052)');
-    }
 
     if (playable && machine) {
       const remaining = state.drums[machine.id]?.length ?? 0;

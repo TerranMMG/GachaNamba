@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { WEATHER_LIST } from '../src/content/eras.ts';
 import { MACHINES } from '../src/content/machines/index.ts';
 import { getMachineDrumTotal } from '../src/content/machines/schema.ts';
 import {
@@ -198,4 +199,32 @@ test('refundCoins restores exact inserted coins in normal mode and never mints c
   const fp = { ...initial, freePlay: true, coins100: 0 };
   const afterFpRefund = refundCoins(fp, 2);
   assert.equal(afterFpRefund.coins100, 0);
+});
+
+test('legacy era saves migrate cleanly to 1992 and all 6 time-of-day presets roundtrip', () => {
+  const base = createInitialState('zh-TW', MACHINES, () => 0.5);
+
+  for (const legacyEra of ['1985', '1998']) {
+    const raw = JSON.parse(serializeState(base));
+    raw.era = legacyEra;
+    const migrated = deserializeState(JSON.stringify(raw), 'zh-TW', MACHINES);
+    assert.ok(migrated);
+    assert.equal(migrated.era, '1992');
+    assert.equal(migrated.coins100, base.coins100);
+  }
+
+  assert.equal(WEATHER_LIST.length, 6);
+  for (const w of WEATHER_LIST) {
+    const saved = serializeState({ ...base, weather: w });
+    const loaded = deserializeState(saved, 'ja', MACHINES);
+    assert.ok(loaded);
+    assert.equal(loaded.weather, w);
+  }
+
+  // Unknown legacy weather falls back cleanly to default preset
+  const badWeatherRaw = JSON.parse(serializeState(base));
+  badWeatherRaw.weather = 'typhoon';
+  const safeLoaded = deserializeState(JSON.stringify(badWeatherRaw), 'zh-TW', MACHINES);
+  assert.ok(safeLoaded);
+  assert.equal(safeLoaded.weather, base.weather);
 });

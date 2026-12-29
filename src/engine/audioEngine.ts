@@ -1,9 +1,9 @@
-import { ERAS } from '../content/eras.ts';
+import { ERAS, WEATHERS } from '../content/eras.ts';
 import type { EraId, Rarity, WeatherId } from '../content/machines/schema.ts';
 
 /**
  * Pure Web Audio API real-time synthesizer for GACHA NAMBA 82-99.
- * Zero external audio files — covers mechanical gachapon foley, 3-era procedural BGM,
+ * Zero external audio files — covers mechanical gachapon foley, 1992 FM arcade BGM,
  * Osaka 60Hz fluorescent lamp hum, and optional night-rain noise bed.
  */
 export class AudioEngine {
@@ -96,7 +96,7 @@ export class AudioEngine {
     this.humOsc = humOsc;
     this.humGain = humGain;
 
-    // Soft filtered rain bed for rain_night weather
+    // Soft filtered rain bed for rainy time-of-day presets
     const rainSource = this.ctx.createBufferSource();
     rainSource.buffer = this.noiseBuffer;
     rainSource.loop = true;
@@ -117,8 +117,8 @@ export class AudioEngine {
   private syncAmbience(): void {
     if (!this.ctx || !this.humGain || !this.rainGain) return;
     const now = this.ctx.currentTime;
-    const humLevel = this.bgmEnabled ? 0.015 : 0;
-    const rainLevel = this.bgmEnabled && this.weather === 'rain_night' ? 0.055 : 0;
+    const humLevel = this.bgmEnabled ? (this.weather === 'midnight' ? 0.020 : 0.015) : 0;
+    const rainLevel = this.bgmEnabled && WEATHERS[this.weather].rain ? 0.055 : 0;
     this.humGain.gain.setTargetAtTime(humLevel, now, 0.2);
     this.rainGain.gain.setTargetAtTime(rainLevel, now, 0.25);
   }

@@ -1,9 +1,9 @@
 import './styles/app.css';
 import { preloadArtAssets } from './content/artAssets.ts';
-import { ERAS, WEATHERS } from './content/eras.ts';
+import { WEATHER_LIST, WEATHERS } from './content/eras.ts';
 import { MACHINES, getMachineById } from './content/machines/index.ts';
 import { getItemById, getMachineDrumTotal, pickLocaleText } from './content/machines/schema.ts';
-import type { CapsuleItemDefinition, EraId, WeatherId } from './content/machines/schema.ts';
+import type { CapsuleItemDefinition } from './content/machines/schema.ts';
 import { getItemDataUrl } from './content/sprites.ts';
 import { AudioEngine } from './engine/audioEngine.ts';
 import {
@@ -892,25 +892,13 @@ class GachaNambaApp {
       exBtn.textContent = this.state.bills1000 > 0 ? s.exchangeBtn : s.topUpBtn;
       exBtn.onclick = () => this.handleExchangeOrTopUp();
 
-      const eraBtn = document.createElement('button');
-      eraBtn.className = 'px-btn';
-      eraBtn.textContent = pickLocaleText(ERAS[this.state.era].label, this.state.locale);
-      eraBtn.onclick = () => {
-        this.audio.playUiTick();
-        const order: EraId[] = ['1985', '1992', '1998'];
-        const next = order[(order.indexOf(this.state.era) + 1) % order.length];
-        this.state = { ...this.state, era: next };
-        this.persist();
-        this.renderDock();
-      };
-
       const weatherBtn = document.createElement('button');
       weatherBtn.className = 'px-btn';
-      weatherBtn.textContent = pickLocaleText(WEATHERS[this.state.weather].label, this.state.locale);
+      weatherBtn.textContent = `${pickLocaleText(WEATHERS[this.state.weather].label, this.state.locale)} ▸`;
       weatherBtn.onclick = () => {
         this.audio.playUiTick();
-        const order: WeatherId[] = ['afternoon', 'sunset', 'rain_night'];
-        const next = order[(order.indexOf(this.state.weather) + 1) % order.length];
+        const curIdx = WEATHER_LIST.indexOf(this.state.weather);
+        const next = WEATHER_LIST[(curIdx + 1) % WEATHER_LIST.length];
         this.state = { ...this.state, weather: next };
         this.persist();
         this.renderDock();
@@ -936,7 +924,7 @@ class GachaNambaApp {
         this.dockBar.appendChild(shopHint);
       }
 
-      row.append(exBtn, eraBtn, weatherBtn);
+      row.append(exBtn, weatherBtn);
 
       if (this.isMobile) {
         const enterBtn = document.createElement('button');
@@ -1214,11 +1202,6 @@ class GachaNambaApp {
         this.state = { ...this.state, locale: this.state.locale === 'ja' ? 'zh-TW' : 'ja' };
         this.persist();
         this.renderAttract();
-        this.renderUI();
-      },
-      onSetEra: (era) => {
-        this.state = { ...this.state, era };
-        this.persist();
         this.renderUI();
       },
       onSetWeather: (weather) => {

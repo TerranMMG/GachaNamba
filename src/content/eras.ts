@@ -29,35 +29,20 @@ export interface WeatherPreset {
   skyBottom: string;
   ambientAlpha: number;
   ambientTint: string;
+  bgWash: string;
+  fgWash: string;
+  floorGlowColor: string;
+  floorGlowSecondary?: string;
+  vignetteAlpha: number;
+  signGlowAlpha: number;
   rain: boolean;
   neonBoost: number;
   puddleAlpha: number;
 }
 
-export const ERA_LIST: EraId[] = ['1985', '1992', '1998'];
+export const ERA_LIST: EraId[] = ['1992'];
 
 export const ERAS: Record<EraId, EraPalette> = {
-  '1985': {
-    id: '1985',
-    yearRange: '82–88',
-    label: { zhTW: '1985 昭和', ja: '1985 昭和' },
-    wallTop: '#4a3028',
-    wallMid: '#684434',
-    wallLow: '#3b2824',
-    trim: '#d99b43',
-    signBg: '#8c2222',
-    signBorder: '#f5be4f',
-    signText: '#fff3c4',
-    signSub: '#ffcf6b',
-    lampColor: '#ffe49e',
-    lampGlow: 'rgba(255, 224, 130, 0.24)',
-    floorTop: '#594238',
-    floorBot: '#2e2220',
-    accent: '#ff9e3d',
-    crtTint: 'rgba(255, 210, 140, 0.06)',
-    bgmBpm: 112,
-    synthMode: 'psg',
-  },
   '1992': {
     id: '1992',
     yearRange: '89–94',
@@ -79,63 +64,114 @@ export const ERAS: Record<EraId, EraPalette> = {
     bgmBpm: 118,
     synthMode: 'fm',
   },
-  '1998': {
-    id: '1998',
-    yearRange: '95–99',
-    label: { zhTW: '1998 世紀末', ja: '1998 世紀末' },
-    wallTop: '#24344d',
-    wallMid: '#3c5273',
-    wallLow: '#222d42',
-    trim: '#7cf7e4',
-    signBg: '#10243d',
-    signBorder: '#7cf7e4',
-    signText: '#f5fbff',
-    signSub: '#ffd166',
-    lampColor: '#f2fbff',
-    lampGlow: 'rgba(180, 252, 240, 0.22)',
-    floorTop: '#3b4a61',
-    floorBot: '#1d2536',
-    accent: '#7cf7e4',
-    crtTint: 'rgba(165, 245, 255, 0.03)',
-    bgmBpm: 92,
-    synthMode: 'lofi',
-  },
 };
 
-export const WEATHER_LIST: WeatherId[] = ['afternoon', 'sunset', 'rain_night'];
+export const WEATHER_LIST: WeatherId[] = [
+  'morning',
+  'afternoon',
+  'sunset',
+  'dusk_neon',
+  'rain_night',
+  'midnight',
+];
 
 export const WEATHERS: Record<WeatherId, WeatherPreset> = {
+  morning: {
+    id: 'morning',
+    label: { zhTW: '清晨開店', ja: '朝の開店' },
+    skyTop: '#6ec4f2',
+    skyBottom: '#dcf4ff',
+    ambientAlpha: 0.11,
+    ambientTint: '#cdeeff',
+    bgWash: 'rgba(205, 238, 255, 0.11)',
+    fgWash: 'rgba(205, 238, 255, 0.03)',
+    floorGlowColor: '#e2f5ff',
+    vignetteAlpha: 0,
+    signGlowAlpha: 0,
+    rain: false,
+    neonBoost: 0.45,
+    puddleAlpha: 0.14,
+  },
   afternoon: {
     id: 'afternoon',
-    label: { zhTW: '午後', ja: '午後' },
+    label: { zhTW: '晴朗午後', ja: '晴れの午後' },
     skyTop: '#5ca9e6',
     skyBottom: '#bce8ff',
     ambientAlpha: 0.08,
     ambientTint: '#fff5cc',
+    bgWash: 'rgba(255, 230, 165, 0.08)',
+    fgWash: 'rgba(255, 230, 165, 0.024)',
+    floorGlowColor: '#fff2c4',
+    vignetteAlpha: 0,
+    signGlowAlpha: 0,
     rain: false,
     neonBoost: 0.65,
-    puddleAlpha: 0.0,
+    puddleAlpha: 0.10,
   },
   sunset: {
     id: 'sunset',
-    label: { zhTW: '夕陽', ja: '夕暮れ' },
+    label: { zhTW: '黃昏夕陽', ja: '夕暮れ' },
     skyTop: '#6b2a6b',
     skyBottom: '#ff8a4c',
-    ambientAlpha: 0.16,
-    ambientTint: '#ff7038',
+    ambientAlpha: 0.17,
+    ambientTint: '#ff7638',
+    bgWash: 'rgba(255, 118, 56, 0.17)',
+    fgWash: 'rgba(255, 118, 56, 0.052)',
+    floorGlowColor: '#ff9c63',
+    vignetteAlpha: 0.08,
+    signGlowAlpha: 0.12,
     rain: false,
     neonBoost: 0.9,
-    puddleAlpha: 0.18,
+    puddleAlpha: 0.22,
+  },
+  dusk_neon: {
+    id: 'dusk_neon',
+    label: { zhTW: '初夜霓虹', ja: '宵のネオン' },
+    skyTop: '#2e164f',
+    skyBottom: '#9e3882',
+    ambientAlpha: 0.18,
+    ambientTint: '#742e98',
+    bgWash: 'rgba(116, 46, 152, 0.18)',
+    fgWash: 'rgba(148, 62, 178, 0.055)',
+    floorGlowColor: '#ff73c8',
+    floorGlowSecondary: '#4cf0ff',
+    vignetteAlpha: 0.14,
+    signGlowAlpha: 0.26,
+    rain: false,
+    neonBoost: 1.0,
+    puddleAlpha: 0.34,
   },
   rain_night: {
     id: 'rain_night',
-    label: { zhTW: '深夜雨', ja: '雨の夜' },
+    label: { zhTW: '霓虹雨夜', ja: '雨の夜' },
     skyTop: '#0e1028',
     skyBottom: '#232052',
-    ambientAlpha: 0.22,
-    ambientTint: '#11163d',
+    ambientAlpha: 0.24,
+    ambientTint: '#101a4a',
+    bgWash: 'rgba(16, 26, 74, 0.24)',
+    fgWash: 'rgba(20, 32, 86, 0.075)',
+    floorGlowColor: '#7cf7e4',
+    floorGlowSecondary: '#ff6ec7',
+    vignetteAlpha: 0.20,
+    signGlowAlpha: 0.30,
     rain: true,
     neonBoost: 1.0,
     puddleAlpha: 0.42,
+  },
+  midnight: {
+    id: 'midnight',
+    label: { zhTW: '深夜關店前', ja: '深夜・閉店前' },
+    skyTop: '#060c1f',
+    skyBottom: '#132642',
+    ambientAlpha: 0.32,
+    ambientTint: '#08102c',
+    bgWash: 'rgba(8, 16, 44, 0.32)',
+    fgWash: 'rgba(12, 22, 56, 0.095)',
+    floorGlowColor: '#62c6e8',
+    vignetteAlpha: 0.28,
+    signGlowAlpha: 0.34,
+    rain: false,
+    neonBoost: 0.95,
+    puddleAlpha: 0.26,
   },
 };

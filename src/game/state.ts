@@ -1,3 +1,4 @@
+import { WEATHER_LIST } from '../content/eras.ts';
 import { MACHINES, findItemAcrossMachines, getMachineById } from '../content/machines/index.ts';
 import { expandMachineStock } from '../content/machines/schema.ts';
 import type {
@@ -373,10 +374,10 @@ export function deserializeState(
     const merged: GameState = {
       version: 1,
       locale: parsed.locale === 'ja' || parsed.locale === 'zh-TW' ? parsed.locale : base.locale,
-      era: parsed.era === '1985' || parsed.era === '1992' || parsed.era === '1998' ? parsed.era : base.era,
+      era: '1992',
       weather:
-        parsed.weather === 'afternoon' || parsed.weather === 'sunset' || parsed.weather === 'rain_night'
-          ? parsed.weather
+        typeof parsed.weather === 'string' && WEATHER_LIST.includes(parsed.weather as WeatherId)
+          ? (parsed.weather as WeatherId)
           : base.weather,
       crtMode:
         parsed.crtMode === 'raw' || parsed.crtMode === 'trinitron' || parsed.crtMode === 'astro'

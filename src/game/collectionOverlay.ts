@@ -1,10 +1,9 @@
-import { ERA_LIST, ERAS, WEATHER_LIST, WEATHERS } from '../content/eras.ts';
+import { WEATHER_LIST, WEATHERS } from '../content/eras.ts';
 import { MACHINES, findItemAcrossMachines } from '../content/machines/index.ts';
 import { getMachineDrumTotal, pickLocaleText } from '../content/machines/schema.ts';
 import type {
   CapsuleItemDefinition,
   CrtMode,
-  EraId,
   MachineDefinition,
   ShelfBackdrop,
   WeatherId,
@@ -23,7 +22,6 @@ export interface OverlayCallbacks {
   onSelectShelfBackdrop: (backdrop: ShelfBackdrop) => void;
   onAssignShelfSlot: (slotIndex: number, itemId: string | null) => void;
   onToggleLocale: () => void;
-  onSetEra: (era: EraId) => void;
   onSetWeather: (weather: WeatherId) => void;
   onSetCrt: (crt: CrtMode) => void;
   onToggleSfx: () => void;
@@ -373,22 +371,7 @@ export class CollectionOverlayRenderer {
     langRow.append(langBtn, fpBtn);
     addGroup(s.langModeGroup, langRow);
 
-    // Era selector
-    const eraRow = document.createElement('div');
-    eraRow.className = 'pill-row';
-    for (const id of ERA_LIST) {
-      const btn = document.createElement('button');
-      btn.className = `px-btn ${state.era === id ? 'active' : ''}`;
-      btn.textContent = pickLocaleText(ERAS[id].label, state.locale);
-      btn.onclick = () => {
-        cb.onUiClick();
-        cb.onSetEra(id);
-      };
-      eraRow.appendChild(btn);
-    }
-    addGroup(s.eraLabel, eraRow);
-
-    // Weather selector
+    // Time-of-day selector (6 Den Den Town moods locked to 1992 Golden era)
     const weatherRow = document.createElement('div');
     weatherRow.className = 'pill-row';
     for (const id of WEATHER_LIST) {

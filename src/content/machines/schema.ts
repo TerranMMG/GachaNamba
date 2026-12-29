@@ -7,9 +7,15 @@ export interface LocaleText {
 
 export type Rarity = 'N' | 'R' | 'SR' | 'SECRET';
 
-export type EraId = '1985' | '1992' | '1998';
+export type EraId = '1992';
 
-export type WeatherId = 'afternoon' | 'sunset' | 'rain_night';
+export type WeatherId =
+  | 'morning'
+  | 'afternoon'
+  | 'sunset'
+  | 'dusk_neon'
+  | 'rain_night'
+  | 'midnight';
 
 export type CrtMode = 'raw' | 'trinitron' | 'astro';
 

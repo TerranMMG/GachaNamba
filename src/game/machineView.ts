@@ -873,7 +873,8 @@ export class MachineViewRenderer {
     drawPixelCapsule(ctx, dx + 14, dy + dh - 14, 9, { topColor: '#ffd866', bottomColor: '#ff70a6' }, 0, timeSec);
     drawPixelCapsule(ctx, dx + dw - 14, dy + dh - 14, 9, { topColor: '#7cf0c7', bottomColor: '#47a3ff' }, 0, timeSec);
     ctx.drawImage(chassisImg, x, y, w, h);
-    fillPx(ctx, x, y, w, h, state.era === '1985' ? 'rgba(38, 22, 14, 0.42)' : 'rgba(18, 16, 38, 0.42)');
+    fillPx(ctx, x, y, w, h, 'rgba(18, 16, 38, 0.42)');
+    fillPx(ctx, x, y, w, h, WEATHERS[state.weather].fgWash);
   }
 
   private drawAdPoster(
