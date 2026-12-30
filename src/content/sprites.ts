@@ -999,6 +999,33 @@ function drawFallbackToy(ctx: CanvasRenderingContext2D, accent: string): void {
 const spriteCanvasCache = new Map<string, HTMLCanvasElement>();
 const silhouetteCache = new Map<string, HTMLCanvasElement>();
 const externalImageCache = new Map<string, HTMLImageElement | 'loading' | 'error'>();
+const externalSilhouetteCache = new Map<string, HTMLCanvasElement>();
+const externalLoadListeners = new Set<() => void>();
+
+export function onExternalSpriteLoaded(cb: () => void): () => void {
+  externalLoadListeners.add(cb);
+  return () => {
+    externalLoadListeners.delete(cb);
+  };
+}
+
+function buildExternalSilhouette(img: HTMLImageElement): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#241e42';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = 'source-over';
+  return canvas;
+}
 
 export function getItemSpriteCanvas(visual: ItemVisualSpec): HTMLCanvasElement {
   const key = `${visual.spriteId}|${visual.accentColor}`;
@@ -1045,6 +1072,7 @@ export function getItemSilhouetteCanvas(visual: ItemVisualSpec): HTMLCanvasEleme
 }
 
 function getExternalImage(url: string): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
   const status = externalImageCache.get(url);
   if (status === 'error' || status === 'loading') return null;
   if (status instanceof HTMLImageElement) return status;
@@ -1054,6 +1082,13 @@ function getExternalImage(url: string): HTMLImageElement | null {
   img.decoding = 'async';
   img.onload = () => {
     externalImageCache.set(url, img);
+    const sil = buildExternalSilhouette(img);
+    if (sil) {
+      externalSilhouetteCache.set(url, sil);
+    }
+    for (const listener of externalLoadListeners) {
+      listener();
+    }
   };
   img.onerror = () => {
     externalImageCache.set(url, 'error');
@@ -1062,8 +1097,33 @@ function getExternalImage(url: string): HTMLImageElement | null {
   return null;
 }
 
+function getExternalSilhouetteCanvas(url: string): HTMLCanvasElement | null {
+  const cached = externalSilhouetteCache.get(url);
+  if (cached) return cached;
+  const img = getExternalImage(url);
+  if (!img) return null;
+  const sil = buildExternalSilhouette(img);
+  if (sil) {
+    externalSilhouetteCache.set(url, sil);
+  }
+  return sil;
+}
+
+export function preloadItemSprites(
+  machines: readonly { items: readonly { visual: ItemVisualSpec }[] }[],
+): void {
+  if (typeof Image === 'undefined') return;
+  for (const machine of machines) {
+    for (const item of machine.items) {
+      if (item.visual.spriteUrl) {
+        getExternalImage(item.visual.spriteUrl);
+      }
+    }
+  }
+}
+
 /**
- * Draw an item pixel sprite (uses external PNG when provided & loaded, otherwise crisp 24×24 procedural art).
+ * Draw an item pixel sprite (uses external PNG & generated silhouette when provided & loaded, otherwise crisp 24×24 procedural art).
  */
 export function drawItemSprite(
   ctx: CanvasRenderingContext2D,
@@ -1075,12 +1135,21 @@ export function drawItemSprite(
 ): void {
   const prevSmooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  if (!silhouette && visual.spriteUrl) {
-    const ext = getExternalImage(visual.spriteUrl);
-    if (ext) {
-      ctx.drawImage(ext, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
-      ctx.imageSmoothingEnabled = prevSmooth;
-      return;
+  if (visual.spriteUrl) {
+    if (silhouette) {
+      const extSil = getExternalSilhouetteCanvas(visual.spriteUrl);
+      if (extSil) {
+        ctx.drawImage(extSil, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
+        ctx.imageSmoothingEnabled = prevSmooth;
+        return;
+      }
+    } else {
+      const ext = getExternalImage(visual.spriteUrl);
+      if (ext) {
+        ctx.drawImage(ext, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
+        ctx.imageSmoothingEnabled = prevSmooth;
+        return;
+      }
     }
   }
   const source = silhouette
@@ -1094,8 +1163,14 @@ export function drawItemSprite(
  * Data URL helper for rendering crisp pixel icons inside DOM Mini-Booklet / Shelf overlays.
  */
 export function getItemDataUrl(visual: ItemVisualSpec, silhouette = false): string {
-  if (!silhouette && visual.spriteUrl) {
-    return visual.spriteUrl;
+  if (visual.spriteUrl) {
+    if (!silhouette) {
+      return visual.spriteUrl;
+    }
+    const extSil = getExternalSilhouetteCanvas(visual.spriteUrl);
+    if (extSil) {
+      return extSil.toDataURL();
+    }
   }
   const canvas = silhouette
     ? getItemSilhouetteCanvas(visual)

@@ -4,7 +4,7 @@ import { WEATHER_LIST, WEATHERS } from './content/eras.ts';
 import { MACHINES, getMachineById } from './content/machines/index.ts';
 import { getItemById, getMachineDrumTotal, pickLocaleText } from './content/machines/schema.ts';
 import type { CapsuleItemDefinition } from './content/machines/schema.ts';
-import { getItemDataUrl } from './content/sprites.ts';
+import { getItemDataUrl, onExternalSpriteLoaded, preloadItemSprites } from './content/sprites.ts';
 import { AudioEngine } from './engine/audioEngine.ts';
 import {
   createDrumSimulation,
@@ -70,7 +70,7 @@ class GachaNambaApp {
   private coinsInsertedYen = 0;
   private activeItem: CapsuleItemDefinition | null = null;
   private lastPullMeta: { isNew: boolean; ownedAfter: number; ownedBefore: number; completedSeries: boolean } | null = null;
-  private mobileStationIndex = 1; // focus first machine (B4) initially on mobile!
+  private mobileStationIndex = 1; // focus first machine (B3) initially on mobile!
   private holdTurning = false;
   private keyTurning = false;
   private swipeStartX: number | null = null;
@@ -89,6 +89,11 @@ class GachaNambaApp {
   constructor(root: HTMLElement) {
     this.root = root;
     preloadArtAssets();
+    preloadItemSprites(MACHINES);
+    onExternalSpriteLoaded(() => {
+      if (this.modal !== 'none') this.renderModal();
+      if (this.attractVisible) this.renderAttract();
+    });
     this.state = loadState(detectDefaultLocale());
     this.audio.setPreferences(
       this.state.sfxEnabled,
@@ -779,9 +784,7 @@ class GachaNambaApp {
 
   private renderAttract(): void {
     const s = getStrings(this.state.locale);
-    const sample1 = MACHINES[0]?.items[0];
-    const sample2 = MACHINES[1]?.items[0];
-    const sample3 = MACHINES[2]?.items[0] ?? MACHINES[0]?.items[6];
+    const samples = MACHINES.slice(0, 4).map((m) => m.items[0]).filter(Boolean);
     this.attractEl.hidden = !this.attractVisible;
     this.attractEl.innerHTML = `
       <div class="attract-card">
@@ -791,9 +794,7 @@ class GachaNambaApp {
         </div>
         <div class="flyer-body">
           <div class="attract-capsules">
-            ${sample1 ? `<img class="pixel-img" src="${getItemDataUrl(sample1.visual, false)}" alt="" />` : ''}
-            ${sample2 ? `<img class="pixel-img" src="${getItemDataUrl(sample2.visual, false)}" alt="" />` : ''}
-            ${sample3 ? `<img class="pixel-img" src="${getItemDataUrl(sample3.visual, false)}" alt="" />` : ''}
+            ${samples.map((sample) => `<img class="pixel-img" src="${getItemDataUrl(sample.visual, false)}" alt="" />`).join('')}
           </div>
           <button type="button" class="px-btn px-btn-gold attract-start">${s.pressStart}</button>
         </div>

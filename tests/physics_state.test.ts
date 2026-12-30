@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WEATHER_LIST } from '../src/content/eras.ts';
-import { MACHINES } from '../src/content/machines/index.ts';
+import { MACHINES, getMachineById } from '../src/content/machines/index.ts';
 import { getMachineDrumTotal } from '../src/content/machines/schema.ts';
 import {
   createDrumSimulation,
@@ -26,7 +26,7 @@ import {
 } from '../src/game/state.ts';
 
 test('capsule physics spawns exact stock, keeps capsules in dome bounds, dispenses to 0, and refills', () => {
-  const m = MACHINES[0];
+  const m = getMachineById('m05-skeleton-tech')!;
   const initialIds = m.items.flatMap((it) => Array<string>(it.stockCount).fill(it.id));
   const sim = createDrumSimulation(m, initialIds);
   assert.equal(sim.capsules.length, 24);
@@ -85,7 +85,8 @@ test('economy, pull outcome, cashback, refill, and save roundtrip work cleanly',
   assert.equal(fpState.coins100, 0);
 
   // Pull first NEW item
-  const m0 = MACHINES[0];
+  const m0 = getMachineById('m05-skeleton-tech')!;
+  const m1 = getMachineById('m06-namba-kissaten')!;
   const targetItem = m0.items[0];
   const p1 = completeCapsulePull(state, m0.id, targetItem.id, MACHINES);
   assert.equal(p1.isNew, true);
@@ -129,14 +130,14 @@ test('economy, pull outcome, cashback, refill, and save roundtrip work cleanly',
   assert.equal(parsed.everObtained[targetItem.id], true);
 
   const partialRaw = JSON.parse(raw);
-  delete partialRaw.drums[MACHINES[1].id];
+  delete partialRaw.drums[m1.id];
   const migrated = deserializeState(JSON.stringify(partialRaw), 'zh-TW', MACHINES);
   assert.ok(migrated);
-  assert.equal(migrated.drums[MACHINES[1].id].length, 24);
+  assert.equal(migrated.drums[m1.id].length, 24);
 });
 
 test('settled capsules stay completely motionless with zero idle spin', () => {
-  const m = MACHINES[0];
+  const m = getMachineById('m05-skeleton-tech')!;
   const initialIds = m.items.flatMap((it) => Array<string>(it.stockCount).fill(it.id));
   const sim = createDrumSimulation(m, initialIds);
   const snapshot = sim.capsules.map((c) => ({ x: c.x, y: c.y, angle: c.angle }));
@@ -153,7 +154,7 @@ test('settled capsules stay completely motionless with zero idle spin', () => {
 });
 
 test('dispensing does NOT spoil booklet or inventory until pending capsule is explicitly opened', () => {
-  const m = MACHINES[0];
+  const m = getMachineById('m05-skeleton-tech')!;
   const item = m.items[6]; // SECRET
   let state = createInitialState('zh-TW', MACHINES, () => 0.5);
   const stockBefore = state.drums[m.id].length;
@@ -284,4 +285,52 @@ test('B6 UmiusiGT random-stock drum spawns 30 capsules, dispenses to 0, refills 
   const migrated = deserializeState(JSON.stringify(legacyRaw), 'zh-TW', MACHINES);
   assert.ok(migrated);
   assert.equal(migrated.drums[b6.id].length, 30);
+});
+
+test('B3 World Seals fixed-stock drum spawns 30 guaranteed capsules, dispenses to 0, refills with 1 secret orca, and migrates older saves', () => {
+  const b3 = getMachineById('b3-world-seals')!;
+  assert.ok(b3, 'expected b3-world-seals machine');
+  const initialState = createInitialState('zh-TW', MACHINES, () => 0.42);
+  assert.equal(initialState.drums[b3.id].length, 30);
+  assert.equal(initialState.drums[b3.id].filter((id) => id === 'b3_orca').length, 1);
+
+  const sim = createDrumSimulation(b3, initialState.drums[b3.id]);
+  assert.equal(sim.capsules.length, 30);
+
+  for (let i = 0; i < 40; i += 1) {
+    stepDrumSimulation(sim, 1 / 60, { paddleAngleRad: i * 0.12, paddleSpeed: 2.0 });
+  }
+  for (const c of sim.capsules) {
+    assert.ok(c.x >= -1 && c.x <= 1, `x out of bounds: ${c.x}`);
+    assert.ok(c.y >= -1.1 && c.y <= 1.05, `y out of bounds: ${c.y}`);
+  }
+
+  let pulled = 0;
+  let orcaCount = 0;
+  while (sim.capsules.length > 0) {
+    const cap = dispenseBottomCapsule(sim);
+    assert.ok(cap);
+    if (cap.itemId === 'b3_orca') orcaCount += 1;
+    pulled += 1;
+  }
+  assert.equal(pulled, 30);
+  assert.equal(orcaCount, 1);
+  assert.equal(dispenseBottomCapsule(sim), null);
+
+  const freshIds = startWaterfallRefill(sim, b3, () => 0.77);
+  assert.equal(freshIds.length, 30);
+  assert.equal(freshIds.filter((id) => id === 'b3_orca').length, 1);
+  for (let i = 0; i < 160; i += 1) {
+    stepDrumSimulation(sim, 1 / 60);
+  }
+  assert.equal(sim.capsules.length, 30);
+  assert.equal(sim.pendingRefillIds.length, 0);
+
+  // Older save missing drums['b3-world-seals'] migrates gracefully with a 30-capsule guaranteed drum
+  const legacyRaw = JSON.parse(serializeState(initialState));
+  delete legacyRaw.drums[b3.id];
+  const migrated = deserializeState(JSON.stringify(legacyRaw), 'zh-TW', MACHINES);
+  assert.ok(migrated);
+  assert.equal(migrated.drums[b3.id].length, 30);
+  assert.equal(migrated.drums[b3.id].filter((id) => id === 'b3_orca').length, 1);
 });

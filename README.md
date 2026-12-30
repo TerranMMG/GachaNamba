@@ -17,7 +17,7 @@
 
 - **Play Online:** <https://terranmmg.github.io/GachaNamba/>
 - **Genre:** Retro Arcade Gachapon Simulator (Zero Microtransactions)
-- **Active Lineup:** `B4` Skeleton Tech Gadgets (`1996 / ¥200`, 7 items / 24 fixed capsules), `B5` Namba Kissaten & Street Food (`1999 / ¥300`, 7 items / 24 fixed capsules), and `B6` UmiusiGT Marine Squad (`1992 / ¥200`, 10 items: 8 `N` allies + 2 `SECRET` villains / 30 pure-random capsules with zero pity or averaging) — 24 pixel-art toys across a 3×9 numbered wall (`A1`–`C9`, 27 slots including reserved)
+- **Active Lineup:** `B3` World Seals Aquarium (`1994 / ¥200`, 8 items: 7 true seals + 1 `SECRET` orca / 30 fixed guaranteed capsules), `B4` Skeleton Tech Gadgets (`1996 / ¥200`, 7 items / 24 fixed capsules), `B5` Namba Kissaten & Street Food (`1999 / ¥300`, 7 items / 24 fixed capsules), and `B6` UmiusiGT Marine Squad (`1992 / ¥200`, 10 items: 8 `N` allies + 2 `SECRET` villains / 30 pure-random capsules with zero pity or averaging) — 32 pixel-art toys across a 3×9 numbered wall (`A1`–`C9`, 27 slots including reserved)
 - **In-Game Languages:** 繁體中文 / 日本語 (1-tap toggle)
 - **Repository Docs:** English / 简体中文
 - **Stack:** Vite 6 + TypeScript 5.7 + HTML5 Canvas 2D + Web Audio API (zero runtime dependencies, zero backend)
@@ -42,7 +42,7 @@
 
 | Action | Desktop (Mouse / Keyboard) | Mobile (Touch) |
 | --- | --- | --- |
-| **Navigate Storefront** | Click `両替機`, `B4`, `B5`, `B6`, `B7` (`調整中`), or recycle bin | Swipe horizontally, tap bottom snap pills, then tap `前往 B4` |
+| **Navigate Storefront** | Click `両替機`, `B3`, `B4`, `B5`, `B6`, `B7` (`調整中`), or recycle bin | Swipe horizontally, tap bottom snap pills, then tap `前往 B3` |
 | **Mood / Allowance Bar** | Bottom bar: left **`換幣 ¥1000`**, center **6-mood cycle**, right **`零用錢 +¥1000`** | Same 3-part bar above the enter button |
 | **Insert Coin / Return** | Click coin slot, click button, or press `C` / `Space`; click **`返却`** to refund or clear coin rejects | Tap coin slot / button, or tap **`返却`** |
 | **Turn 360° Crank** | Drag handle clockwise, scroll wheel, or hold `Space` / `→` | Drag handle clockwise or hold `⟳` button |
@@ -102,7 +102,7 @@ Configured via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) us
 
 - **在线试玩：** <https://terranmmg.github.io/GachaNamba/>
 - **游戏类型：** 复古街机扭蛋模拟器（零内购、纯解压体验）
-- **当前上线机台：** `B4 電腦半透明收藏組 / 電脳スケルトン小物`（`1996 / ¥200`，7 款、单仓 24 颗固定配比）、`B5 難波純喫茶＆攤販吊飾 / 難波純喫茶＆屋台マスコット`（`1999 / ¥300`，7 款、单仓 24 颗固定配比）与 `B6 UMIUSI GT 海洋小隊 / UMIUSI GT マスコット`（`1992 / ¥200`，10 款：8 友方普通款 `N` + 2 反派隐藏款 `SECRET`、单仓 30 颗无保底无平均纯随机封入）——共 24 款像素玩具，陈列于统一编号的 3×9 机台墙（`A1`–`C9`，27 个位置含预留位）
+- **当前上线机台：** `B3 世界海豹水族館 / 世界のアザラシ図鑑`（`1994 / ¥200`，8 款：7 种海豹 + 1 种 `SECRET` 虎鲸、单仓 30 颗固定配比保底）、`B4 電腦半透明收藏組 / 電脳スケルトン小物`（`1996 / ¥200`，7 款、单仓 24 颗固定配比）、`B5 難波純喫茶＆攤販吊飾 / 難波純喫茶＆屋台マスコット`（`1999 / ¥300`，7 款、单仓 24 颗固定配比）与 `B6 UMIUSI GT 海洋小隊 / UMIUSI GT マスコット`（`1992 / ¥200`，10 款：8 友方普通款 `N` + 2 反派隐藏款 `SECRET`、单仓 30 颗无保底无平均纯随机封入）——共 32 款像素玩具，陈列于统一编号的 3×9 机台墙（`A1`–`C9`，27 个位置含预留位）
 - **游戏内语言：** 繁體中文 / 日本語（一键实时切换）
 - **仓库文档语言：** English / 简体中文
 - **技术栈：** Vite 6 + TypeScript 5.7 + HTML5 Canvas 2D + Web Audio API（零运行时依赖、零后端）

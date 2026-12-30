@@ -40,16 +40,20 @@ test('desktop 3-tier street layout fits 9x3 bank inside shutter with centered Ro
   assert.equal(totalH, 172);
   assert.ok(topY >= 124, 'bank top must stay beneath shutter lintel (y=114)');
 
-  const b4 = stations.find((st) => st.id === MACHINES[0].id);
-  const b5 = stations.find((st) => st.id === MACHINES[1].id);
-  const b6 = stations.find((st) => st.id === MACHINES[2].id);
+  const b3 = stations.find((st) => st.id === MACHINES[0].id);
+  const b4 = stations.find((st) => st.id === MACHINES[1].id);
+  const b5 = stations.find((st) => st.id === MACHINES[2].id);
+  const b6 = stations.find((st) => st.id === MACHINES[3].id);
   const soon = stations.find((st) => st.id === 'soon');
   const changer = stations.find((st) => st.id === 'changer');
   const bin = stations.find((st) => st.id === 'bin');
 
-  assert.ok(b4 && b5 && b6 && soon && changer && bin);
+  assert.ok(b3 && b4 && b5 && b6 && soon && changer && bin);
 
-  // Exact 3 | 3 | 3 symmetry for playable machines B4, B5, B6 on Row 1 (middle tier), followed by B7 (soon)
+  // Explicit Row 1 (middle tier) placement: B3, B4, B5, B6 followed by B7 (soon)
+  assert.equal(b3.row, 1);
+  assert.equal(b3.col, 2);
+  assert.equal(b3.slotCode, 'B3');
   assert.equal(b4.row, 1);
   assert.equal(b4.col, 3);
   assert.equal(b4.slotCode, 'B4');
@@ -62,6 +66,9 @@ test('desktop 3-tier street layout fits 9x3 bank inside shutter with centered Ro
   assert.equal(soon.row, 1);
   assert.equal(soon.col, 6);
   assert.equal(soon.slotCode, 'B7');
+  assert.equal(b3.y, midY);
+  assert.equal(b3.h, d.midH);
+  assert.equal(b3.w, 28);
   assert.equal(b4.y, midY);
   assert.equal(b4.h, d.midH);
   assert.equal(b4.w, 28);
@@ -85,24 +92,26 @@ test('desktop hitTest matches middle-row interactive slots and ignores decorativ
   (renderer as unknown as { stations: typeof stations }).stations = stations;
 
   const changer = stations.find((s) => s.id === 'changer')!;
-  const b4 = stations.find((s) => s.id === MACHINES[0].id)!;
-  const b5 = stations.find((s) => s.id === MACHINES[1].id)!;
-  const b6 = stations.find((s) => s.id === MACHINES[2].id)!;
+  const b3 = stations.find((s) => s.id === MACHINES[0].id)!;
+  const b4 = stations.find((s) => s.id === MACHINES[1].id)!;
+  const b5 = stations.find((s) => s.id === MACHINES[2].id)!;
+  const b6 = stations.find((s) => s.id === MACHINES[3].id)!;
   const soon = stations.find((s) => s.id === 'soon')!;
   const bin = stations.find((s) => s.id === 'bin')!;
 
   assert.equal(renderer.hitTest(changer.x + 10, changer.y + 20)?.id, 'changer');
+  assert.equal(renderer.hitTest(b3.x + 14, b3.y + 28)?.id, b3.id);
   assert.equal(renderer.hitTest(b4.x + 14, b4.y + 28)?.id, b4.id);
   assert.equal(renderer.hitTest(b5.x + 14, b5.y + 28)?.id, b5.id);
   assert.equal(renderer.hitTest(b6.x + 14, b6.y + 28)?.id, b6.id);
   assert.equal(renderer.hitTest(soon.x + 14, soon.y + 28)?.id, 'soon');
   assert.equal(renderer.hitTest(bin.x + 10, bin.y + 20)?.id, 'bin');
 
-  // Decorative top row A1..A9 (y=126..184), bottom row C1..C9 (y=240..298), and reserved Row 1 columns (B1..B3, B8..B9) return null
+  // Decorative top row A1..A9 (y=126..184), bottom row C1..C9 (y=240..298), and reserved Row 1 columns (B1..B2, B8..B9) return null
   assert.equal(renderer.hitTest(b4.x + 14, 150), null);
   assert.equal(renderer.hitTest(b4.x + 14, 260), null);
   assert.equal(renderer.hitTest(STREET_LAYOUT.desktop.bankX + 14, b4.y + 28), null);
-  assert.equal(renderer.hitTest(STREET_LAYOUT.desktop.bankX + 2 * 28 + 14, b4.y + 28), null);
+  assert.equal(renderer.hitTest(STREET_LAYOUT.desktop.bankX + 1 * 28 + 14, b4.y + 28), null);
   assert.equal(renderer.hitTest(STREET_LAYOUT.desktop.bankX + 7 * 28 + 14, b4.y + 28), null);
   assert.equal(renderer.hitTest(STREET_LAYOUT.desktop.bankX + 8 * 28 + 14, b4.y + 28), null);
 });
@@ -154,7 +163,7 @@ test('mobile 3-tier street layout centers snapped stations and clears wallet rib
   assert.equal(topY, 156);
   assert.ok(topY > 80, 'mobile 3-tier top must clear wallet ribbon (y<=80)');
 
-  const expectedIds = ['changer', MACHINES[0].id, MACHINES[1].id, MACHINES[2].id, 'soon'];
+  const expectedIds = ['changer', ...MACHINES.map((m) => m.id), 'soon'];
   expectedIds.forEach((id, idx) => {
     const camX = getMobileSnapOffsetForCount(idx, MACHINES.length);
     const stations = computeStreetStations(width, height, true, camX, MACHINES);
@@ -223,7 +232,8 @@ test('desktop hover price tooltip renders on top-most LabelLayer after all stati
   }
 
   const stations = computeStreetStations(640, 360, false, 0, MACHINES);
-  const b6 = stations.find((st) => st.id === MACHINES[2].id);
+  const b6Machine = MACHINES.find((m) => m.id === 'umiusi-gt')!;
+  const b6 = stations.find((st) => st.id === b6Machine.id);
   assert.ok(b6, 'expected B6 station');
   renderer.setPointer(b6.x + b6.w - 2, b6.y + 8);
   renderer.setHover(b6.id);
@@ -306,8 +316,8 @@ test('desktop hover price tooltip renders on top-most LabelLayer after all stati
     'every LabelLayer op after tooltip frame must be tooltip text',
   );
   const afterTexts = after.map((op) => op.text);
-  assert.ok(afterTexts.includes(MACHINES[2].code));
-  assert.ok(afterTexts.includes(`¥${MACHINES[2].priceYen}`));
-  assert.ok(afterTexts.includes(MACHINES[2].title.zhTW));
+  assert.ok(afterTexts.includes(b6Machine.code));
+  assert.ok(afterTexts.includes(`¥${b6Machine.priceYen}`));
+  assert.ok(afterTexts.includes(b6Machine.title.zhTW));
   assert.equal(afterTexts.includes('調整中'), false);
 });

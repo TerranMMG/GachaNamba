@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { MACHINES, getMachineById } from '../src/content/machines/index.ts';
 import {
@@ -46,8 +48,44 @@ test('registered MACHINES pass full schema validation', () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(
     MACHINES.map((m) => m.code),
-    ['B4', 'B5', 'B6'],
+    ['B3', 'B4', 'B5', 'B6'],
   );
+});
+
+test('B3 World Seals machine uses 7 seals + 1 SECRET orca with 30 fixed guaranteed capsules', () => {
+  const b3 = getMachineById('b3-world-seals');
+  assert.ok(b3, 'expected B3 World Seals machine');
+  assert.equal(b3.code, 'B3');
+  assert.deepEqual(b3.wallSlot, { row: 1, col: 2 });
+  assert.equal(b3.year, 1994);
+  assert.equal(b3.priceYen, 200);
+  assert.equal(b3.stockMode, 'fixed');
+  assert.equal(b3.posterUrl, './assets/art/poster-b3-seals.png');
+  assert.ok(fs.existsSync(path.resolve('public', b3.posterUrl.slice(2))), 'poster-b3-seals.png must exist');
+  assert.equal(b3.items.length, 8);
+  assert.equal(getMachineDrumTotal(b3), 30);
+
+  const secrets = b3.items.filter((i) => i.rarity === 'SECRET');
+  assert.equal(secrets.length, 1);
+  assert.equal(secrets[0].id, 'b3_orca');
+  assert.equal(secrets[0].stockCount, 1);
+
+  for (const item of b3.items) {
+    assert.ok(item.name.zhTW.length > 0);
+    assert.ok(item.name.ja.length > 0);
+    assert.ok(item.flavor.zhTW.length > 0);
+    assert.ok(item.flavor.ja.length > 0);
+    assert.ok(item.visual.spriteUrl?.startsWith('./assets/items/b3-'), `expected relative b3 spriteUrl for ${item.id}`);
+    assert.ok(fs.existsSync(path.resolve('public', item.visual.spriteUrl!.slice(2))), `missing ${item.visual.spriteUrl}`);
+  }
+
+  for (const seed of [0.0, 0.25, 0.5, 0.99]) {
+    const expanded = expandMachineStock(b3, () => seed);
+    assert.equal(expanded.length, 30);
+    for (const item of b3.items) {
+      assert.equal(expanded.filter((id) => id === item.id).length, item.stockCount);
+    }
+  }
 });
 
 test('existing machines B4 and B5 keep 7 items and 24 fixed capsules each', () => {

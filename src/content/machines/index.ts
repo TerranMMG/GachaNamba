@@ -1,3 +1,4 @@
+import { b3WorldSeals } from './b3-world-seals.ts';
 import { m05SkeletonTech } from './m05-skeleton-tech.ts';
 import { m06NambaKissaten } from './m06-namba-kissaten.ts';
 import { umiusiGtMachine } from './umiusi-gt.ts';
@@ -11,6 +12,7 @@ import type { CapsuleItemDefinition, MachineDefinition } from './schema.ts';
  * The street carousel, collection booklet, stock validation, and save migration update automatically.
  */
 export const MACHINES: MachineDefinition[] = [
+  b3WorldSeals,
   m05SkeletonTech,
   m06NambaKissaten,
   umiusiGtMachine,

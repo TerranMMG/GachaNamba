@@ -12,7 +12,7 @@
 
 ### Independence Disclaimer
 
-**GACHA NAMBA** is an independent, original retro-arcade gachapon simulator. It is not affiliated with, endorsed by, or sponsored by any toy manufacturer, vending machine brand, electronics retailer, or commercial game franchise. All in-game series — `B4` Skeleton Tech Gadgets, `B5` Namba Kissaten & Street Food, and `B6` UmiusiGT Marine Squad (original indie series by the same author) — are original creations.
+**GACHA NAMBA** is an independent, original retro-arcade gachapon simulator. It is not affiliated with, endorsed by, or sponsored by any toy manufacturer, vending machine brand, electronics retailer, or commercial game franchise. All in-game series — `B3` World Seals Aquarium, `B4` Skeleton Tech Gadgets, `B5` Namba Kissaten & Street Food, and `B6` UmiusiGT Marine Squad (original indie series by the same author) — are original creations.
 
 ### Dependencies
 
@@ -24,8 +24,9 @@
 
 ### Artwork & Audio Assets
 
-- **Pixel-art background, cabinet sprites & display cards (`public/assets/art/*.png`):** 18 original AI-assisted, palette-quantized retro arcade pixel-art PNGs (~2.2 MB total): unified `1280×720` indoor electronics-store master background (`shop-bg.png`), close-up capsule machine chassis cutout (`capsule-station-chassis.png`), 6 three-tier street cabinet sprites (`capsule-station-{upper,mid,lower}.png` and `-sm.png`), indoor coin exchanger & recycle bins (`changer-unit.png`, `recycle-bin.png`, `recycle-bin-sm.png`), 3 active machine display posters (`poster-m05.png`, `poster-m06.png`, `poster-b6-umiusi.png`), and 4 original neighbor decorative display cards (`poster-decor-1..4.png`). Zero watermarks or third-party logos are embedded.
-- **Procedural Pixel Sprites & Hi-DPI Label Layer (`src/content/sprites.ts`, `src/engine/pixelRenderer.ts`, `src/engine/labelLayer.ts`):** All 24 miniature `24×24` item sprites (plus the fallback capsule-toy sprite), capsule shaders, and bitmap UI accents are original code-drawn pixel art licensed under MIT. In-canvas `繁體中文` / `日本語` labels render dynamically via system fonts on a synchronized Hi-DPI overlay (`LabelLayer`) with zero bundled font files.
+- **Pixel-art background, cabinet sprites & display cards (`public/assets/art/*.png`):** 19 original AI-assisted, palette-quantized retro arcade pixel-art PNGs: unified `1280×720` indoor electronics-store master background (`shop-bg.png`), close-up capsule machine chassis cutout (`capsule-station-chassis.png`), 6 three-tier street cabinet sprites (`capsule-station-{upper,mid,lower}.png` and `-sm.png`), indoor coin exchanger & recycle bins (`changer-unit.png`, `recycle-bin.png`, `recycle-bin-sm.png`), 4 active machine display posters (`poster-b3-seals.png`, `poster-m05.png`, `poster-m06.png`, `poster-b6-umiusi.png`), and 4 original neighbor decorative display cards (`poster-decor-1..4.png`). Zero watermarks or third-party logos are embedded.
+- **External Item Pixel Sprites (`public/assets/items/b3-*.png`):** 8 crisp native `128×128` transparent pixel-art sprites for `B3` World Seals Aquarium (7 true seals + 1 secret orca), derived from Wikimedia Commons public-domain/CC real-animal reference photographs and quantized via 1:1 grid extraction with zero semi-transparent fringe.
+- **Procedural Pixel Sprites & Hi-DPI Label Layer (`src/content/sprites.ts`, `src/engine/pixelRenderer.ts`, `src/engine/labelLayer.ts`):** All 24 procedural miniature `24×24` item sprites (plus the fallback capsule-toy sprite), external PNG silhouette rendering, capsule shaders, and bitmap UI accents are original code-drawn pixel art licensed under MIT. In-canvas `繁體中文` / `日本語` labels render dynamically via system fonts on a synchronized Hi-DPI overlay (`LabelLayer`) with zero bundled font files.
 - **Audio (`src/engine/audioEngine.ts`, `src/engine/lofiTracks.ts`):** All 17 mechanical/UI foley effects, 3 original 16-bar Lo-fi BGM tracks (`電氣街の雨音 / でんでんタウンの雨`, `純喫茶クリームソーダ`, `深夜のシャッター街`), 60Hz fluorescent hum, vinyl air, and rain ambience are synthesized at runtime using the Web Audio API with zero external audio files.
 
 ---
@@ -42,7 +43,7 @@
 
 ### 独立声明
 
-**《GACHA NAMBA：难波扭蛋馆》** 是一个独立原创的复古街机扭蛋模拟器项目，与任何玩具厂商、扭蛋机品牌、电器街商铺或商业游戏 IP 均无隶属、授权或赞助关系。当前收录的 `B4`、`B5` 以及 `B6`（同作者原创独立系列 `UMIUSI GT`）均为原创题材。
+**《GACHA NAMBA：难波扭蛋馆》** 是一个独立原创的复古街机扭蛋模拟器项目，与任何玩具厂商、扭蛋机品牌、电器街商铺或商业游戏 IP 均无隶属、授权或赞助关系。当前收录的 `B3`、`B4`、`B5` 以及 `B6`（同作者原创独立系列 `UMIUSI GT`）均为原创题材。
 
 ### 依赖项
 
@@ -54,6 +55,7 @@
 
 ### 美术与音频资产
 
-- **像素背景、机台精灵与广告台纸（`public/assets/art/*.png`）：** 共 18 张原创 AI 辅助生成并经调色板量化处理的复古街机像素 PNG（总计约 2.2 MB），含统一 `1280×720` 室内电器店母图背景（`shop-bg.png`）、特写扭蛋机镂空精灵（`capsule-station-chassis.png`）、6 张三层货架街景机台精灵（`capsule-station-{upper,mid,lower}.png` 及 `-sm.png`）、室内両替機与空壳回收箱（`changer-unit.png`、`recycle-bin.png`、`recycle-bin-sm.png`）、3 张上线机台广告台纸（`poster-m05.png`、`poster-m06.png`、`poster-b6-umiusi.png`）及 4 张原创邻机装饰台纸（`poster-decor-1..4.png`），均不含水印或第三方标识。
-- **程序化像素美术与 Hi-DPI 文字层（`src/content/sprites.ts`、`src/engine/pixelRenderer.ts`、`src/engine/labelLayer.ts`）：** 全部 24 款 `24×24` 微缩模型精灵（及占位蛋壳精灵）、蛋壳着色与位图 UI 细节均为原创代码绘制，遵循 MIT 许可。画布内的繁體中文与日本語招牌通过同步 Hi-DPI 叠加层调用系统字体实时渲染，不打包任何外部字体文件。
+- **像素背景、机台精灵与广告台纸（`public/assets/art/*.png`）：** 共 19 张原创复古街机像素 PNG，含统一 `1280×720` 室内电器店母图背景（`shop-bg.png`）、特写扭蛋机镂空精灵（`capsule-station-chassis.png`）、6 张三层货架街景机台精灵（`capsule-station-{upper,mid,lower}.png` 及 `-sm.png`）、室内両替機与空壳回收箱（`changer-unit.png`、`recycle-bin.png`、`recycle-bin-sm.png`）、4 张上线机台广告台纸（`poster-b3-seals.png`、`poster-m05.png`、`poster-m06.png`、`poster-b6-umiusi.png`）及 4 张原创邻机装饰台纸（`poster-decor-1..4.png`），均不含水印或第三方标识。
+- **外部扭蛋像素精灵（`public/assets/items/b3-*.png`）：** `B3 世界海豹水族館` 8 张原生 `128×128` 透明背景像素画（7 种真实海豹 + 1 种隐藏款虎鲸），基于 Wikimedia Commons 实拍参考图经 1:1 像素网格无损提取制作，零半透明杂边。
+- **程序化像素美术与 Hi-DPI 文字层（`src/content/sprites.ts`、`src/engine/pixelRenderer.ts`、`src/engine/labelLayer.ts`）：** 24 款 `24×24` 代码精绘微缩模型精灵（及占位蛋壳精灵）、外部 PNG 剪影生成、蛋壳着色与位图 UI 细节均为原创代码绘制，遵循 MIT 许可。画布内的繁體中文与日本語招牌通过同步 Hi-DPI 叠加层调用系统字体实时渲染，不打包任何外部字体文件。
 - **实时音频合成（`src/engine/audioEngine.ts`、`src/engine/lofiTracks.ts`）：** 全部 17 种机械与交互拟音、3 首原创 16 小节 Lo-fi 背景音乐（`電氣街の雨音 / でんでんタウンの雨`、`純喫茶クリームソーダ`、`深夜のシャッター街`）、60Hz 荧光灯底噪、黑胶空气感与雨声底噪均由 Web Audio API 运行时实时合成，不含任何外部音频文件。
