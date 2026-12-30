@@ -139,20 +139,20 @@ export const a4EggFighters: MachineDefinition = {
         ja: 'Su-34 フルバック',
       },
       flavor: {
-        zhTW: '扁寬白色鴨嘴機鼻與並列雙座寬艙蓋一眼就認得出，深茄藍灰機背配明亮天藍機腹與長圓錐尾刺。',
-        ja: '平たく広い白いカモノハシ機首と並列複座が特徴。濃紺の上面と明るい水色の下面の対比が鮮やか。',
+        zhTW: '扁寬白色鴨嘴機鼻與並列雙座寬艙蓋一眼就認得出，經典海綠／藍綠三色迷彩配前鴨翼與長圓錐尾刺。',
+        ja: '平たく広い白いカモノハシ機首と並列複座が特徴。伝統の青緑三色迷彩にカナードと長い尾刺を再現。',
       },
       stockCount: 5,
       sellPriceYen: 100,
       shell: {
-        topColor: '#88d4f5',
-        bottomColor: '#3a4659',
+        topColor: '#96d8c4',
+        bottomColor: '#2d6a5c',
         translucent: false,
       },
       visual: {
         spriteId: 'a4_su34',
         spriteUrl: './assets/items/a4-05-su34.png',
-        accentColor: '#6abce8',
+        accentColor: '#46927a',
       },
     },
     {
@@ -164,20 +164,20 @@ export const a4EggFighters: MachineDefinition = {
         ja: 'Su-35 フランカーE',
       },
       flavor: {
-        zhTW: '無鴨翼流線鵝頸蛋鼻與高聳水滴座艙，經典三色天藍灰藍空優迷彩搭配高大直立雙垂尾與翼尖掛架。',
-        ja: 'カナード無しの優美な機首と高い水滴キャノピー。伝統の三色ブルー迷彩に高い双尾翼が映える。',
+        zhTW: '無鴨翼鵝頸機首配高聳水滴座艙，採現役俄空天軍藍灰迷彩與天藍機腹，尾端重現金屬裸鈦雙發噴口。',
+        ja: 'カナード無しの機首と高い水滴キャノピー。現役空天軍の青灰迷彩に水色下面、無塗装金属ノズルを再現。',
       },
       stockCount: 4,
       sellPriceYen: 100,
       shell: {
-        topColor: '#a8dcf7',
-        bottomColor: '#3b6ea5',
+        topColor: '#b4c2d1',
+        bottomColor: '#47688a',
         translucent: true,
       },
       visual: {
         spriteId: 'a4_su35',
         spriteUrl: './assets/items/a4-06-su35.png',
-        accentColor: '#5ea6e0',
+        accentColor: '#5c82a8',
       },
     },
     {
