@@ -1,4 +1,5 @@
 import type { ItemVisualSpec } from './machines/schema.ts';
+import { drawTropicalFishSprite } from './tropicalFishSprites.ts';
 
 type SpritePainter = (
   ctx: CanvasRenderingContext2D,
@@ -1041,7 +1042,7 @@ export function getItemSpriteCanvas(visual: ItemVisualSpec): HTMLCanvasElement {
     const painter = PAINTERS[visual.spriteId];
     if (painter) {
       painter(ctx, visual.accentColor);
-    } else {
+    } else if (!drawTropicalFishSprite(ctx, visual.spriteId)) {
       drawFallbackToy(ctx, visual.accentColor);
     }
   }

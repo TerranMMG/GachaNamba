@@ -11,7 +11,7 @@ import {
 } from '../content/artAssets.ts';
 import { WEATHERS } from '../content/eras.ts';
 import { MACHINES } from '../content/machines/index.ts';
-import { WALL_COLS, formatWallSlotCode, pickLocaleText } from '../content/machines/schema.ts';
+import { WALL_COLS, formatWallSlotCode, getMachineItemMap, pickLocaleText } from '../content/machines/schema.ts';
 import type { MachineDefinition, WallRowIndex } from '../content/machines/schema.ts';
 import type { DrumSimulation } from '../engine/capsulePhysics.ts';
 import type { LabelLayer } from '../engine/labelLayer.ts';
@@ -728,13 +728,20 @@ export class StreetViewRenderer {
       fillPx(ctx, bankStartX - 3, topY - 4, bankW + 6, 5, 'rgba(18, 16, 28, 0.24)');
       drawFloorGrounding(bankStartX, bankW, '#efe9d8', 0.12);
 
-      const baseWallCol = Math.max(0, (MACHINES[0]?.wallSlot?.col ?? 1) - 1);
+      const activeSlotCodes = new Set(
+        stations
+          .map((st) => st.slotCode)
+          .filter((code): code is string => Boolean(code)),
+      );
       for (const t of tiers) {
+        const decorCodes = Array.from({ length: WALL_COLS }, (_, c) =>
+          formatWallSlotCode(t.row, c),
+        ).filter((code) => !activeSlotCodes.has(code));
+        let decorCursor = 0;
         for (let col = 0; col < totalBankCols; col += 1) {
           const cx = bankStartX + col * m.unitW;
           const slot = interactiveByCell.get(`${t.row}:${col}`);
-          const mappedCol = Math.max(0, Math.min(WALL_COLS - 1, baseWallCol + col));
-          const slotCode = slot?.slotCode ?? formatWallSlotCode(t.row, mappedCol);
+          const slotCode = slot?.slotCode ?? decorCodes[decorCursor++] ?? '';
           const centered = Math.abs(cx + m.unitW / 2 - width / 2) < m.unitW / 2;
           const seedIdx = col + t.row * 3;
           if (slot?.kind === 'machine' && slot.machine) {
@@ -945,7 +952,7 @@ export class StreetViewRenderer {
 
     drawDitherRect(ctx, dome.x, dome.y, dome.w, dome.h, '#647084', '#414a5c', 2);
     if (machine && sim) {
-      const itemMap = new Map(machine.items.map((it) => [it.id, it]));
+      const itemMap = getMachineItemMap(machine);
       if (mobile) {
         const capBaseY = dome.y + dome.h * 0.73;
         const capSpanY = dome.h * 0.22;
@@ -1105,7 +1112,7 @@ export class StreetViewRenderer {
         minWidth: mobile ? 24 : 13,
         maxWidth: mobile ? 44 : 22,
       });
-    } else {
+    } else if (slotCode) {
       labels.drawBadge(slotCode, x + w / 2, y + 1, {
         size: mobile ? 6.2 : 3.8,
         color: '#d4ccb8',

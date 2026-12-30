@@ -124,6 +124,12 @@ export interface UiStrings {
   canvasCoinSlotArrow: string;
   canvasBannerSub: string;
   canvasBannerDeal: string;
+  canvasMegaPoolOmitted: (total: number, omitted: number) => string;
+  canvasMegaPoolRate: (pct: string) => string;
+  bookletFilterAll: (n: number) => string;
+  bookletFilterOwned: (n: number) => string;
+  bookletPageInfo: (page: number, totalPages: number) => string;
+  bookletEmptyFilter: string;
   canvasApplianceSign: string;
   canvasCaution: string;
   canvasTurnGuide: string;
@@ -269,6 +275,12 @@ const ZH_TW: UiStrings = {
   canvasCoinSlotArrow: '投幣口→',
   canvasBannerSub: '難波扭蛋館',
   canvasBannerDeal: '中古收購・玩具樓層',
+  canvasMegaPoolOmitted: (total, omitted) => `全${total}種（其餘${omitted}種省略）`,
+  canvasMegaPoolRate: (pct) => `達成率 ${pct}% · 詳見蛋紙圖鑑`,
+  bookletFilterAll: (n) => `全部 (${n})`,
+  bookletFilterOwned: (n) => `已入手 (${n})`,
+  bookletPageInfo: (page, totalPages) => `第 ${page} / ${totalPages} 頁`,
+  bookletEmptyFilter: '此分類尚無收藏。',
   canvasApplianceSign: '家電',
   canvasCaution: '注意',
   canvasTurnGuide: '投幣右轉',
@@ -414,6 +426,12 @@ const JA: UiStrings = {
   canvasCoinSlotArrow: '投入口→',
   canvasBannerSub: 'ガチャ難波',
   canvasBannerDeal: '中古買取・ホビー売場',
+  canvasMegaPoolOmitted: (total, omitted) => `全${total}種（他${omitted}種省略）`,
+  canvasMegaPoolRate: (pct) => `達成率 ${pct}%・ミニブック参照`,
+  bookletFilterAll: (n) => `すべて (${n})`,
+  bookletFilterOwned: (n) => `入手済み (${n})`,
+  bookletPageInfo: (page, totalPages) => `${page} / ${totalPages} 頁`,
+  bookletEmptyFilter: '該当するコレクションがありません。',
   canvasApplianceSign: '家電',
   canvasCaution: '注意',
   canvasTurnGuide: '右へ回す',

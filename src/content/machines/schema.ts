@@ -154,11 +154,28 @@ export function getMachineTotalWeight(machine: MachineDefinition): number {
   return sum;
 }
 
+const machineItemMapCache = new WeakMap<MachineDefinition, Map<string, CapsuleItemDefinition>>();
+
+/**
+ * Returns a cached O(1) id -> item lookup map for a machine definition.
+ */
+export function getMachineItemMap(machine: MachineDefinition): Map<string, CapsuleItemDefinition> {
+  let map = machineItemMapCache.get(machine);
+  if (!map) {
+    map = new Map<string, CapsuleItemDefinition>();
+    for (const item of machine.items) {
+      map.set(item.id, item);
+    }
+    machineItemMapCache.set(machine, map);
+  }
+  return map;
+}
+
 export function getItemById(
   machine: MachineDefinition,
   itemId: string,
 ): CapsuleItemDefinition | undefined {
-  return machine.items.find((item) => item.id === itemId);
+  return getMachineItemMap(machine).get(itemId);
 }
 
 export function expandMachineStock(

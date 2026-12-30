@@ -70,7 +70,7 @@ class GachaNambaApp {
   private coinsInsertedYen = 0;
   private activeItem: CapsuleItemDefinition | null = null;
   private lastPullMeta: { isNew: boolean; ownedAfter: number; ownedBefore: number; completedSeries: boolean } | null = null;
-  private mobileStationIndex = 1; // focus first machine (B3) initially on mobile!
+  private mobileStationIndex = 1; // focus first machine (A4) initially on mobile!
   private holdTurning = false;
   private keyTurning = false;
   private swipeStartX: number | null = null;

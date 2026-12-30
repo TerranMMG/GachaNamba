@@ -1,6 +1,6 @@
 import { WEATHER_LIST } from '../content/eras.ts';
 import { MACHINES, findItemAcrossMachines, getMachineById } from '../content/machines/index.ts';
-import { expandMachineStock } from '../content/machines/schema.ts';
+import { expandMachineStock, getItemById, getMachineItemMap } from '../content/machines/schema.ts';
 import type {
   CrtMode,
   EraId,
@@ -116,18 +116,18 @@ export function reconcileState(
 ): GameState {
   const nextDrums: Record<string, string[]> = { ...state.drums };
   for (const m of machines) {
-    const validIds = new Set(m.items.map((it) => it.id));
+    const itemMap = getMachineItemMap(m);
     const existing = nextDrums[m.id];
     if (!Array.isArray(existing)) {
       nextDrums[m.id] = expandMachineStock(m, rng);
     } else {
-      nextDrums[m.id] = existing.filter((id) => typeof id === 'string' && validIds.has(id));
+      nextDrums[m.id] = existing.filter((id) => typeof id === 'string' && itemMap.has(id));
     }
   }
   const nextPending: Record<string, string> = {};
   for (const m of machines) {
     const pendingId = state.pendingCapsules?.[m.id];
-    if (typeof pendingId === 'string' && m.items.some((it) => it.id === pendingId)) {
+    if (typeof pendingId === 'string' && Boolean(getItemById(m, pendingId))) {
       nextPending[m.id] = pendingId;
     }
   }

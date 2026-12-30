@@ -5,6 +5,7 @@ import type {
   CapsuleItemDefinition,
   CrtMode,
   MachineDefinition,
+  Rarity,
   ShelfBackdrop,
   WeatherId,
 } from '../content/machines/schema.ts';
@@ -33,10 +34,14 @@ export interface OverlayCallbacks {
   onUiClick: () => void;
 }
 
+const BOOKLET_PAGE_SIZE = 24;
+
 export class CollectionOverlayRenderer {
   selectedMachineId: string = MACHINES[0]?.id ?? '';
   inspectedItem: { machine: MachineDefinition; item: CapsuleItemDefinition } | null = null;
   activeShelfSlot: number | null = null;
+  bookletPage = 0;
+  bookletFilter: 'all' | 'unlocked' | Rarity = 'all';
 
   render(
     container: HTMLElement,
@@ -143,6 +148,8 @@ export class CollectionOverlayRenderer {
         cb.onUiClick();
         this.selectedMachineId = m.id;
         this.inspectedItem = null;
+        this.bookletPage = 0;
+        this.bookletFilter = 'all';
         cb.onSelectBookletMachine(m.id);
       };
       selector.appendChild(btn);
@@ -174,50 +181,143 @@ export class CollectionOverlayRenderer {
     `;
     paper.appendChild(paperHead);
 
-    const grid = document.createElement('div');
-    grid.className = 'minibook-grid';
+    const isLargePool = machine.items.length > 48;
+    let visibleItems = machine.items;
 
-    for (const item of machine.items) {
-      const unlocked = Boolean(state.everObtained[item.id]);
-      const owned = state.inventory[item.id] ?? 0;
+    if (isLargePool) {
+      const counts: Record<Rarity, number> = { N: 0, R: 0, SR: 0, SECRET: 0 };
+      for (const item of machine.items) {
+        counts[item.rarity] += 1;
+      }
 
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `booklet-card rarity-${item.rarity.toLowerCase()} ${unlocked ? 'unlocked' : 'locked'}`;
-      const img = document.createElement('img');
-      img.className = 'pixel-img';
-      img.src = getItemDataUrl(item.visual, !unlocked);
-      img.alt = unlocked ? pickLocaleText(item.name, state.locale) : 'locked';
+      const controls = document.createElement('div');
+      controls.className = 'booklet-controls';
 
-      const meta = document.createElement('div');
-      meta.className = 'booklet-meta';
-      const oddsText =
-        machine.stockMode === 'random'
-          ? (() => {
-              const pct = totalWeight > 0 ? ((item.dropWeight ?? item.stockCount) / totalWeight) * 100 : 0;
-              const pctStr = Number.isInteger(pct) ? String(pct) : pct.toFixed(1);
-              return s.randomOdds(pctStr);
-            })()
-          : s.stockOdds(item.stockCount, totalDrum);
-      meta.innerHTML = `
-        <div class="booklet-top">
-          <span class="stamp-no">${item.no}</span>
-          <span class="rarity-chip rarity-${item.rarity.toLowerCase()}">${s.rarityNames[item.rarity]}</span>
-        </div>
-        <div class="booklet-item-name">${unlocked ? pickLocaleText(item.name, state.locale) : s.lockedName}</div>
-        <div class="booklet-odds">${oddsText}${unlocked ? ` · ${s.ownedCount(owned)}` : ''}</div>
-      `;
+      const filterRow = document.createElement('div');
+      filterRow.className = 'pill-row';
+      const filters: Array<{ key: 'all' | 'unlocked' | Rarity; label: string }> = [
+        { key: 'all', label: s.bookletFilterAll(machine.items.length) },
+        { key: 'unlocked', label: s.bookletFilterOwned(prog.collected) },
+      ];
+      for (const r of ['N', 'R', 'SR', 'SECRET'] as const) {
+        if (counts[r] > 0) {
+          filters.push({ key: r, label: `${s.rarityNames[r]} (${counts[r]})` });
+        }
+      }
+      for (const f of filters) {
+        const fBtn = document.createElement('button');
+        fBtn.type = 'button';
+        fBtn.className = `px-btn px-btn-small ${this.bookletFilter === f.key ? 'active' : ''}`;
+        fBtn.textContent = f.label;
+        fBtn.onclick = () => {
+          cb.onUiClick();
+          this.bookletFilter = f.key;
+          this.bookletPage = 0;
+          this.inspectedItem = null;
+          cb.onSelectBookletMachine(machine.id);
+        };
+        filterRow.appendChild(fBtn);
+      }
 
-      card.append(img, meta);
-      card.onclick = () => {
-        if (!unlocked) return;
-        cb.onUiClick();
-        this.inspectedItem = { machine, item };
-        cb.onSelectBookletMachine(machine.id);
+      const filtered = machine.items.filter((item) => {
+        if (this.bookletFilter === 'all') return true;
+        if (this.bookletFilter === 'unlocked') return Boolean(state.everObtained[item.id]);
+        return item.rarity === this.bookletFilter;
+      });
+      const totalPages = Math.max(1, Math.ceil(filtered.length / BOOKLET_PAGE_SIZE));
+      this.bookletPage = Math.max(0, Math.min(totalPages - 1, this.bookletPage));
+      visibleItems = filtered.slice(
+        this.bookletPage * BOOKLET_PAGE_SIZE,
+        (this.bookletPage + 1) * BOOKLET_PAGE_SIZE,
+      );
+
+      const pager = document.createElement('div');
+      pager.className = 'booklet-pager';
+      const makePageBtn = (label: string, targetPage: number, disabled: boolean): HTMLButtonElement => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-btn px-btn-small';
+        btn.textContent = label;
+        btn.disabled = disabled;
+        btn.onclick = () => {
+          cb.onUiClick();
+          this.bookletPage = targetPage;
+          cb.onSelectBookletMachine(machine.id);
+        };
+        return btn;
       };
-      grid.appendChild(card);
+      const pageInfo = document.createElement('span');
+      pageInfo.className = 'booklet-page-info';
+      pageInfo.textContent = s.bookletPageInfo(this.bookletPage + 1, totalPages);
+      pager.append(
+        makePageBtn('«', 0, this.bookletPage === 0),
+        makePageBtn('◀', this.bookletPage - 1, this.bookletPage === 0),
+        pageInfo,
+        makePageBtn('▶', this.bookletPage + 1, this.bookletPage >= totalPages - 1),
+        makePageBtn('»', totalPages - 1, this.bookletPage >= totalPages - 1),
+      );
+
+      controls.append(filterRow, pager);
+      paper.appendChild(controls);
     }
-    paper.appendChild(grid);
+
+    if (visibleItems.length === 0) {
+      const emptyMsg = document.createElement('div');
+      emptyMsg.className = 'booklet-empty';
+      emptyMsg.textContent = s.bookletEmptyFilter;
+      paper.appendChild(emptyMsg);
+    } else {
+      const grid = document.createElement('div');
+      grid.className = 'minibook-grid';
+
+      for (const item of visibleItems) {
+        const unlocked = Boolean(state.everObtained[item.id]);
+        const owned = state.inventory[item.id] ?? 0;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `booklet-card rarity-${item.rarity.toLowerCase()} ${unlocked ? 'unlocked' : 'locked'}`;
+        const img = document.createElement('img');
+        img.className = 'pixel-img';
+        img.src = getItemDataUrl(item.visual, !unlocked);
+        img.alt = unlocked ? pickLocaleText(item.name, state.locale) : 'locked';
+
+        const meta = document.createElement('div');
+        meta.className = 'booklet-meta';
+        const oddsText =
+          machine.stockMode === 'random'
+            ? (() => {
+                const pct = totalWeight > 0 ? ((item.dropWeight ?? item.stockCount) / totalWeight) * 100 : 0;
+                const pctStr = Number.isInteger(pct)
+                  ? String(pct)
+                  : pct >= 0.1
+                    ? pct.toFixed(1)
+                    : pct >= 0.01
+                      ? pct.toFixed(3)
+                      : pct.toFixed(4);
+                return s.randomOdds(pctStr);
+              })()
+            : s.stockOdds(item.stockCount, totalDrum);
+        meta.innerHTML = `
+          <div class="booklet-top">
+            <span class="stamp-no">${item.no}</span>
+            <span class="rarity-chip rarity-${item.rarity.toLowerCase()}">${s.rarityNames[item.rarity]}</span>
+          </div>
+          <div class="booklet-item-name">${unlocked ? pickLocaleText(item.name, state.locale) : s.lockedName}</div>
+          <div class="booklet-odds">${oddsText}${unlocked ? ` · ${s.ownedCount(owned)}` : ''}</div>
+        `;
+
+        card.append(img, meta);
+        card.onclick = () => {
+          if (!unlocked) return;
+          cb.onUiClick();
+          this.inspectedItem = { machine, item };
+          cb.onSelectBookletMachine(machine.id);
+        };
+        grid.appendChild(card);
+      }
+      paper.appendChild(grid);
+    }
 
     if (this.inspectedItem) {
       const { item } = this.inspectedItem;

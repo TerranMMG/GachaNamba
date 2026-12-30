@@ -1,7 +1,7 @@
 import { BANDAI_ANCHORS, BANDAI_ASPECT, drawShopBackground, getArtImage, getPosterImage } from '../content/artAssets.ts';
 import { WEATHERS } from '../content/eras.ts';
-import { getMachineDrumTotal, pickLocaleText } from '../content/machines/schema.ts';
-import type { CapsuleItemDefinition, MachineDefinition } from '../content/machines/schema.ts';
+import { getMachineDrumTotal, getMachineItemMap, pickLocaleText } from '../content/machines/schema.ts';
+import type { CapsuleItemDefinition, MachineDefinition, Rarity } from '../content/machines/schema.ts';
 import { drawItemSprite } from '../content/sprites.ts';
 import type { DrumSimulation } from '../engine/capsulePhysics.ts';
 import type { CrankController } from '../engine/crankInput.ts';
@@ -66,6 +66,21 @@ interface ConfettiParticle {
   color: string;
   size: number;
   life: number;
+}
+
+const machineRarityCountsCache = new WeakMap<MachineDefinition, Record<Rarity, number>>();
+const RARITY_PRIORITY: Record<Rarity, number> = { SECRET: 3, SR: 2, R: 1, N: 0 };
+
+function getMachineRarityCounts(machine: MachineDefinition): Record<Rarity, number> {
+  let counts = machineRarityCountsCache.get(machine);
+  if (!counts) {
+    counts = { N: 0, R: 0, SR: 0, SECRET: 0 };
+    for (const item of machine.items) {
+      counts[item.rarity] += 1;
+    }
+    machineRarityCountsCache.set(machine, counts);
+  }
+  return counts;
 }
 
 function drawRoundedRect(
@@ -404,8 +419,8 @@ export class MachineViewRenderer {
     drawDitherRect(ctx, dome.x, dome.y, dome.w, dome.h, '#48567a', '#1f263b', 2);
 
     // Subtle dimmed back-wall capsules peeking behind poster sides & lower tray
-    const itemMap = new Map(machine.items.map((it) => [it.id, it]));
-    const shells = machine.items.map((it) => it.shell);
+    const itemMap = getMachineItemMap(machine);
+    const shells = (machine.items.length > 16 ? machine.items.slice(0, 16) : machine.items).map((it) => it.shell);
     if (sim.capsules.length > 0) {
       const sideRows = mobile ? 7 : 5;
       for (let r = 0; r < sideRows; r += 1) {
@@ -915,7 +930,8 @@ export class MachineViewRenderer {
       bold: true,
       maxWidth: w - (mobile ? 56 : 38),
     });
-    labels.drawBadge(s.canvasAllSeries(machine.items.length), x + (mobile ? 34 : 23), y + (mobile ? 34 : 23), {
+    const badgeCx = machine.items.length >= 100 ? x + (mobile ? 48 : 34) : x + (mobile ? 34 : 23);
+    labels.drawBadge(s.canvasAllSeries(machine.items.length), badgeCx, y + (mobile ? 34 : 23), {
       size: mobile ? 9.5 : 6.8,
       color: '#1b1129',
       bg: '#ffe45e',
@@ -978,51 +994,141 @@ export class MachineViewRenderer {
     fillPx(ctx, px + 14, py + 56, pw - 28, 2, '#b8a582');
 
     const itemCount = machine.items.length;
-    const gridCfg =
-      itemCount <= 8
-        ? { cols: 4, gridX: px + 18, gridY: py + 70, cellW: 70, cellH: 88, boxW: 62, boxH: 78, spriteSize: 40, spritePadY: 12, labelY: 58 }
-        : itemCount <= 10
-          ? { cols: 5, gridX: px + 14, gridY: py + 68, cellW: 57, cellH: 86, boxW: 52, boxH: 78, spriteSize: 36, spritePadY: 13, labelY: 59 }
-          : (() => {
-              const cols = Math.ceil(itemCount / 3);
-              const cellW = Math.floor(280 / cols);
-              const boxW = Math.max(32, cellW - 4);
-              const cellH = 59;
-              const boxH = 54;
-              const spriteSize = Math.min(30, boxW - 8);
-              return { cols, gridX: px + 14, gridY: py + 66, cellW, cellH, boxW, boxH, spriteSize, spritePadY: 6, labelY: 41 };
-            })();
-
-    machine.items.forEach((item, idx) => {
-      const col = idx % gridCfg.cols;
-      const row = Math.floor(idx / gridCfg.cols);
-      const cx = gridCfg.gridX + col * gridCfg.cellW;
-      const cy = gridCfg.gridY + row * gridCfg.cellH;
-      const unlocked = Boolean(state.everObtained[item.id]);
-
-      drawBevelBox(
-        ctx,
-        cx,
-        cy,
-        gridCfg.boxW,
-        gridCfg.boxH,
-        unlocked ? 'rgba(255,255,255,0.16)' : 'rgba(10,8,24,0.42)',
-        item.rarity === 'SECRET' ? '#ffd84d' : unlocked ? t.dpBorder : '#4d5375',
-        '#140e29',
+    if (itemCount > 15) {
+      const itemMap = getMachineItemMap(machine);
+      const unlocked: CapsuleItemDefinition[] = [];
+      for (const itemId of Object.keys(state.everObtained)) {
+        if (!state.everObtained[itemId]) continue;
+        const found = itemMap.get(itemId);
+        if (found) unlocked.push(found);
+      }
+      unlocked.sort(
+        (a, b) => RARITY_PRIORITY[b.rarity] - RARITY_PRIORITY[a.rarity] || a.no.localeCompare(b.no),
       );
-      const bob = unlocked && item.rarity === 'SECRET' ? Math.round(Math.sin(timeSec * 3.5) * 1.5) : 0;
-      const spriteX = cx + Math.floor((gridCfg.boxW - gridCfg.spriteSize) / 2);
-      drawItemSprite(ctx, item.visual, spriteX, cy + gridCfg.spritePadY + bob, gridCfg.spriteSize, !unlocked);
-      drawPixelAscii(
-        ctx,
-        item.no,
-        cx + Math.floor(gridCfg.boxW / 2),
-        cy + gridCfg.labelY,
-        item.rarity === 'SECRET' ? '#ffd84d' : unlocked ? '#ffffff' : '#858db0',
-        1,
-        'center',
-      );
-    });
+      const showcase: CapsuleItemDefinition[] = [];
+      const pickedIds = new Set<string>();
+      for (const entry of unlocked) {
+        if (showcase.length >= 4) break;
+        showcase.push(entry);
+        pickedIds.add(entry.id);
+      }
+      for (let i = 0; i < machine.items.length && showcase.length < 4; i += 1) {
+        const candidate = machine.items[i];
+        if (!pickedIds.has(candidate.id)) {
+          showcase.push(candidate);
+          pickedIds.add(candidate.id);
+        }
+      }
+
+      showcase.forEach((item, idx) => {
+        const cx = px + 18 + idx * 70;
+        const cy = py + 68;
+        const isUnlocked = Boolean(state.everObtained[item.id]);
+        drawBevelBox(
+          ctx,
+          cx,
+          cy,
+          62,
+          76,
+          isUnlocked ? 'rgba(255,255,255,0.16)' : 'rgba(10,8,24,0.42)',
+          item.rarity === 'SECRET' ? '#ffd84d' : isUnlocked ? t.dpBorder : '#4d5375',
+          '#140e29',
+        );
+        const bob = isUnlocked && item.rarity === 'SECRET' ? Math.round(Math.sin(timeSec * 3.5) * 1.5) : 0;
+        drawItemSprite(ctx, item.visual, cx + 11, cy + 12 + bob, 40, !isUnlocked);
+        drawPixelAscii(
+          ctx,
+          item.no,
+          cx + 31,
+          cy + 58,
+          item.rarity === 'SECRET' ? '#ffd84d' : isUnlocked ? '#ffffff' : '#858db0',
+          1,
+          'center',
+        );
+      });
+
+      const noticeX = px + 14;
+      const noticeY = py + 152;
+      const noticeW = pw - 28;
+      const noticeH = 80;
+      const counts = getMachineRarityCounts(machine);
+      const breakdown = (['N', 'R', 'SR', 'SECRET'] as const)
+        .filter((r) => counts[r] > 0)
+        .map((r) => `${s.rarityNames[r]} ${counts[r]}`)
+        .join(' · ');
+      const pctStr = progress.total > 0 ? ((progress.collected / progress.total) * 100).toFixed(2) : '0.00';
+
+      drawBevelBox(ctx, noticeX, noticeY, noticeW, noticeH, '#191c24', '#70685a', '#0f1117');
+      labels.drawText(s.canvasMegaPoolOmitted(itemCount, Math.max(0, itemCount - 4)), noticeX + noticeW / 2, noticeY + 20, {
+        size: 11.5,
+        color: '#ecc259',
+        align: 'center',
+        baseline: 'middle',
+        bold: true,
+        maxWidth: noticeW - 16,
+      });
+      labels.drawText(breakdown, noticeX + noticeW / 2, noticeY + 42, {
+        size: 9.5,
+        color: '#dce6ff',
+        align: 'center',
+        baseline: 'middle',
+        maxWidth: noticeW - 16,
+      });
+      labels.drawText(s.canvasMegaPoolRate(pctStr), noticeX + noticeW / 2, noticeY + 62, {
+        size: 10,
+        color: '#8fd9bf',
+        align: 'center',
+        baseline: 'middle',
+        bold: true,
+        maxWidth: noticeW - 16,
+      });
+    } else {
+      const gridCfg =
+        itemCount <= 8
+          ? { cols: 4, gridX: px + 18, gridY: py + 70, cellW: 70, cellH: 88, boxW: 62, boxH: 78, spriteSize: 40, spritePadY: 12, labelY: 58 }
+          : itemCount <= 10
+            ? { cols: 5, gridX: px + 14, gridY: py + 68, cellW: 57, cellH: 86, boxW: 52, boxH: 78, spriteSize: 36, spritePadY: 13, labelY: 59 }
+            : (() => {
+                const cols = Math.ceil(itemCount / 3);
+                const cellW = Math.floor(280 / cols);
+                const boxW = Math.max(32, cellW - 4);
+                const cellH = 59;
+                const boxH = 54;
+                const spriteSize = Math.min(30, boxW - 8);
+                return { cols, gridX: px + 14, gridY: py + 66, cellW, cellH, boxW, boxH, spriteSize, spritePadY: 6, labelY: 41 };
+              })();
+
+      machine.items.forEach((item, idx) => {
+        const col = idx % gridCfg.cols;
+        const row = Math.floor(idx / gridCfg.cols);
+        const cx = gridCfg.gridX + col * gridCfg.cellW;
+        const cy = gridCfg.gridY + row * gridCfg.cellH;
+        const unlocked = Boolean(state.everObtained[item.id]);
+
+        drawBevelBox(
+          ctx,
+          cx,
+          cy,
+          gridCfg.boxW,
+          gridCfg.boxH,
+          unlocked ? 'rgba(255,255,255,0.16)' : 'rgba(10,8,24,0.42)',
+          item.rarity === 'SECRET' ? '#ffd84d' : unlocked ? t.dpBorder : '#4d5375',
+          '#140e29',
+        );
+        const bob = unlocked && item.rarity === 'SECRET' ? Math.round(Math.sin(timeSec * 3.5) * 1.5) : 0;
+        const spriteX = cx + Math.floor((gridCfg.boxW - gridCfg.spriteSize) / 2);
+        drawItemSprite(ctx, item.visual, spriteX, cy + gridCfg.spritePadY + bob, gridCfg.spriteSize, !unlocked);
+        drawPixelAscii(
+          ctx,
+          item.no,
+          cx + Math.floor(gridCfg.boxW / 2),
+          cy + gridCfg.labelY,
+          item.rarity === 'SECRET' ? '#ffd84d' : unlocked ? '#ffffff' : '#858db0',
+          1,
+          'center',
+        );
+      });
+    }
 
     // Diegetic in-canvas wallet & inserted-coin tray directly above stock/progress bar
     const walletY = py + ph - 88;
