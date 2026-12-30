@@ -60,6 +60,19 @@ export class LabelLayer {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
+  /**
+   * Executes logical-coordinate Canvas 2D drawing directly on the top-most Hi-DPI label canvas
+   * so floating overlays (e.g. hover tooltips) always composite above earlier badges and labels.
+   */
+  drawLogical(fn: (ctx: CanvasRenderingContext2D) => void): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(this.scaleX, this.scaleY);
+    ctx.imageSmoothingEnabled = false;
+    fn(ctx);
+    ctx.restore();
+  }
+
   drawText(text: string, lx: number, ly: number, options: LabelTextOptions): void {
     if (!text) return;
     const ctx = this.ctx;

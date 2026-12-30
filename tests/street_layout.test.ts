@@ -3,6 +3,10 @@ import test from 'node:test';
 import { SHOP_BG_ASPECT, SHOP_BG_CROPS } from '../src/content/artAssets.ts';
 import { MACHINES } from '../src/content/machines/index.ts';
 import type { MachineDefinition } from '../src/content/machines/schema.ts';
+import { createDrumSimulation } from '../src/engine/capsulePhysics.ts';
+import type { DrumSimulation } from '../src/engine/capsulePhysics.ts';
+import type { LabelLayer } from '../src/engine/labelLayer.ts';
+import { createInitialState } from '../src/game/state.ts';
 import {
   STREET_LAYOUT,
   StreetViewRenderer,
@@ -208,4 +212,102 @@ test('unified SHOP_BG_CROPS match exact 16:9 desktop and 9:16 mobile ratios with
   assert.deepEqual(desktop, { sx: 0, sy: 0, sw: 1, sh: 1 });
   assert.ok(Math.abs((desktop.sw * SHOP_BG_ASPECT) / desktop.sh - 16 / 9) < 1e-6);
   assert.ok(Math.abs((mobile.sw * SHOP_BG_ASPECT) / mobile.sh - 9 / 16) < 1e-6);
+});
+
+test('desktop hover price tooltip renders on top-most LabelLayer after all station codes and soon text', () => {
+  const renderer = new StreetViewRenderer();
+  const state = createInitialState('zh-TW', MACHINES);
+  const sims: Record<string, DrumSimulation> = {};
+  for (const m of MACHINES) {
+    sims[m.id] = createDrumSimulation(m, state.drums[m.id]);
+  }
+
+  const stations = computeStreetStations(640, 360, false, 0, MACHINES);
+  const b6 = stations.find((st) => st.id === MACHINES[2].id);
+  assert.ok(b6, 'expected B6 station');
+  renderer.setPointer(b6.x + b6.w - 2, b6.y + 8);
+  renderer.setHover(b6.id);
+
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  const mockCtx = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    globalAlpha: 1,
+    imageSmoothingEnabled: false,
+    imageSmoothingQuality: 'high',
+    save: noop,
+    restore: noop,
+    translate: noop,
+    rotate: noop,
+    beginPath: noop,
+    rect: noop,
+    arc: noop,
+    clip: noop,
+    moveTo: noop,
+    lineTo: noop,
+    closePath: noop,
+    fill: noop,
+    stroke: noop,
+    fillRect: noop,
+    drawImage: noop,
+    scale: noop,
+    createLinearGradient: () => grad,
+  } as unknown as CanvasRenderingContext2D;
+
+  const ops: Array<{ kind: 'text' | 'badge' | 'logical'; text?: string }> = [];
+  const tooltipFillRects: number[][] = [];
+  const mockTooltipCtx = {
+    fillStyle: '',
+    fillRect: (x: number, y: number, w: number, h: number) => {
+      tooltipFillRects.push([x, y, w, h]);
+    },
+  } as unknown as CanvasRenderingContext2D;
+
+  const mockLabels = {
+    drawText: (text: string) => {
+      ops.push({ kind: 'text', text });
+    },
+    drawBadge: (text: string) => {
+      ops.push({ kind: 'badge', text });
+    },
+    drawLogical: (fn: (ctx: CanvasRenderingContext2D) => void) => {
+      ops.push({ kind: 'logical' });
+      fn(mockTooltipCtx);
+    },
+  } as unknown as LabelLayer;
+
+  renderer.render(mockCtx, mockLabels, 640, 360, false, state, sims, 0);
+
+  const logicalIndices = ops
+    .map((op, idx) => (op.kind === 'logical' ? idx : -1))
+    .filter((idx) => idx >= 0);
+  assert.equal(logicalIndices.length, 1, 'expected exactly one tooltip frame drawLogical call');
+  assert.ok(tooltipFillRects.length > 0, 'tooltip frame must paint opaque rectangles on LabelLayer');
+
+  const frameIdx = logicalIndices[0];
+  const before = ops.slice(0, frameIdx);
+  const after = ops.slice(frameIdx + 1);
+
+  const badgesBefore = before.filter((op) => op.kind === 'badge').map((op) => op.text);
+  assert.equal(badgesBefore.length, 27, 'expected all 27 station code badges drawn before tooltip frame');
+  for (const code of ['A6', 'A7', 'B6', 'B7']) {
+    assert.ok(badgesBefore.includes(code), `expected ${code} badge before tooltip frame`);
+  }
+  assert.ok(
+    before.some((op) => op.kind === 'text' && op.text === '調整中'),
+    'expected 調整中 text drawn before tooltip frame',
+  );
+
+  assert.ok(after.length >= 3, 'expected tooltip text entries drawn after tooltip frame');
+  assert.ok(
+    after.every((op) => op.kind === 'text'),
+    'every LabelLayer op after tooltip frame must be tooltip text',
+  );
+  const afterTexts = after.map((op) => op.text);
+  assert.ok(afterTexts.includes(MACHINES[2].code));
+  assert.ok(afterTexts.includes(`¥${MACHINES[2].priceYen}`));
+  assert.ok(afterTexts.includes(MACHINES[2].title.zhTW));
+  assert.equal(afterTexts.includes('調整中'), false);
 });

@@ -884,7 +884,7 @@ export class StreetViewRenderer {
     if (!mobile && this.pointerPos !== null) {
       const hovered = this.getHoveredStation();
       if (hovered?.kind === 'machine' && hovered.machine) {
-        this.drawRetroPriceTooltip(ctx, labels, width, height, hovered.machine, state, timeSec);
+        this.drawRetroPriceTooltip(labels, width, height, hovered.machine, state, timeSec);
       }
     }
   }
@@ -1247,7 +1247,6 @@ export class StreetViewRenderer {
   }
 
   private drawRetroPriceTooltip(
-    ctx: CanvasRenderingContext2D,
     labels: LabelLayer,
     width: number,
     height: number,
@@ -1265,25 +1264,34 @@ export class StreetViewRenderer {
     const bh = 30;
     const { x: bx, y: by } = computeTooltipBox(this.pointerPos.x, this.pointerPos.y, bw, bh, width, height);
 
-    // Hard offset drop shadow
-    fillPx(ctx, bx + 2, by + 2, bw, bh, 'rgba(8, 10, 18, 0.72)');
-    // Outer dark ink outline -> crisp ivory border -> inner dark groove
-    fillPx(ctx, bx, by, bw, bh, '#0f121c');
-    fillPx(ctx, bx + 1, by + 1, bw - 2, bh - 2, '#f2ead6');
-    fillPx(ctx, bx + 2, by + 2, bw - 4, bh - 4, '#162038');
-    // Cobalt-navy dithered command interior
-    drawDitherRect(ctx, bx + 3, by + 3, bw - 6, bh - 6, '#233663', '#141e3b', 1);
-    // Warm gold inner corner tick accents
-    fillPx(ctx, bx + 3, by + 3, 1, 1, '#e8c55a');
-    fillPx(ctx, bx + bw - 4, by + 3, 1, 1, '#e8c55a');
-    fillPx(ctx, bx + 3, by + bh - 4, 1, 1, '#e8c55a');
-    fillPx(ctx, bx + bw - 4, by + bh - 4, 1, 1, '#e8c55a');
+    // Draw the opaque tooltip frame on the top-most Hi-DPI LabelLayer so it never falls behind
+    // station code badges or 調整中 text painted on #label-canvas.
+    labels.drawLogical((tctx) => {
+      // Hard offset drop shadow
+      fillPx(tctx, bx + 2, by + 2, bw, bh, 'rgba(8, 10, 18, 0.72)');
+      // Outer dark ink outline -> crisp ivory border -> inner dark groove
+      fillPx(tctx, bx, by, bw, bh, '#0f121c');
+      fillPx(tctx, bx + 1, by + 1, bw - 2, bh - 2, '#f2ead6');
+      fillPx(tctx, bx + 2, by + 2, bw - 4, bh - 4, '#162038');
+      // Cobalt-navy dithered command interior
+      drawDitherRect(tctx, bx + 3, by + 3, bw - 6, bh - 6, '#233663', '#141e3b', 1);
+      // Warm gold inner corner tick accents
+      fillPx(tctx, bx + 3, by + 3, 1, 1, '#e8c55a');
+      fillPx(tctx, bx + bw - 4, by + 3, 1, 1, '#e8c55a');
+      fillPx(tctx, bx + 3, by + bh - 4, 1, 1, '#e8c55a');
+      fillPx(tctx, bx + bw - 4, by + bh - 4, 1, 1, '#e8c55a');
 
-    // Row 1: blinking 3×5 ▶ cursor + machine code + coin icon + bold ¥ price
-    const cursorPulse = Math.floor(timeSec * 4) % 2 === 0 ? '#ffe36e' : '#fff6c2';
-    fillPx(ctx, bx + 6, by + 7, 1, 5, cursorPulse);
-    fillPx(ctx, bx + 7, by + 8, 1, 3, cursorPulse);
-    fillPx(ctx, bx + 8, by + 9, 1, 1, cursorPulse);
+      // Row 1: blinking 3×5 ▶ cursor + coin icon
+      const cursorPulse = Math.floor(timeSec * 4) % 2 === 0 ? '#ffe36e' : '#fff6c2';
+      fillPx(tctx, bx + 6, by + 7, 1, 5, cursorPulse);
+      fillPx(tctx, bx + 7, by + 8, 1, 3, cursorPulse);
+      fillPx(tctx, bx + 8, by + 9, 1, 1, cursorPulse);
+
+      drawPixelCoin(tctx, bx + bw - 36, by + 9.5, 3);
+
+      // Horizontal divider rule
+      fillPx(tctx, bx + 4, by + 16, bw - 8, 1, '#4c659c');
+    });
 
     labels.drawText(machine.code, bx + 12, by + 9.5, {
       size: 6.8,
@@ -1293,7 +1301,6 @@ export class StreetViewRenderer {
       shadow: '#0c1224',
     });
 
-    drawPixelCoin(ctx, bx + bw - 36, by + 9.5, 3);
     labels.drawText(`¥${machine.priceYen}`, bx + bw - 6, by + 9.5, {
       size: 7.8,
       color: '#fff8dc',
@@ -1302,9 +1309,6 @@ export class StreetViewRenderer {
       bold: true,
       shadow: '#0c1224',
     });
-
-    // Horizontal divider rule
-    fillPx(ctx, bx + 4, by + 16, bw - 8, 1, '#4c659c');
 
     // Row 2: machine title (+ sold-out tag if empty)
     labels.drawText(title, bx + 6, by + 22.5, {
