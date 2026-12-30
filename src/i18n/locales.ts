@@ -81,6 +81,7 @@ export interface UiStrings {
   lockedName: string;
   ownedCount: (n: number) => string;
   stockOdds: (stock: number, total: number) => string;
+  randomOdds: (pct: string) => string;
   shelfTitle: string;
   shelfClearSlot: string;
   shelfEmpty: string;
@@ -130,10 +131,10 @@ export interface UiStrings {
 }
 
 const ZH_TW: UiStrings = {
-  pageTitle: '難波扭蛋館 82-99',
+  pageTitle: '難波扭蛋館',
   brandShort: '難波扭蛋館',
-  appTitle: '難波扭蛋館 82-99',
-  appEraLine: '1992 · 大阪・日本橋',
+  appTitle: '難波扭蛋館',
+  appEraLine: '大阪・日本橋',
   pressStart: '進入店內',
   tabStreet: '店內',
   tabBooklet: '蛋紙圖鑑',
@@ -210,6 +211,7 @@ const ZH_TW: UiStrings = {
   lockedName: '？？？',
   ownedCount: (n) => `×${n}`,
   stockOdds: (stock, total) => `封入 ${stock}/${total}`,
+  randomOdds: (pct) => `純隨機 約${pct}%`,
   shelfTitle: '個人展示櫃',
   shelfClearSlot: '清空',
   shelfEmpty: '空位',
@@ -274,10 +276,10 @@ const ZH_TW: UiStrings = {
 };
 
 const JA: UiStrings = {
-  pageTitle: 'ガチャ難波 82-99',
+  pageTitle: 'ガチャ難波',
   brandShort: 'ガチャ難波',
-  appTitle: 'ガチャ難波 82-99',
-  appEraLine: '1992 · 大阪・日本橋',
+  appTitle: 'ガチャ難波',
+  appEraLine: '大阪・日本橋',
   pressStart: '店内へ',
   tabStreet: '店内',
   tabBooklet: 'ミニブック',
@@ -354,6 +356,7 @@ const JA: UiStrings = {
   lockedName: '？？？',
   ownedCount: (n) => `×${n}`,
   stockOdds: (stock, total) => `封入 ${stock}/${total}`,
+  randomOdds: (pct) => `完全ランダム 約${pct}%`,
   shelfTitle: 'マイ棚',
   shelfClearSlot: '外す',
   shelfEmpty: '空き',

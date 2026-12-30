@@ -1,6 +1,6 @@
 import { WEATHER_LIST, WEATHERS } from '../content/eras.ts';
 import { MACHINES, findItemAcrossMachines } from '../content/machines/index.ts';
-import { getMachineDrumTotal, pickLocaleText } from '../content/machines/schema.ts';
+import { getMachineDrumTotal, getMachineTotalWeight, pickLocaleText } from '../content/machines/schema.ts';
 import type {
   CapsuleItemDefinition,
   CrtMode,
@@ -155,6 +155,7 @@ export class CollectionOverlayRenderer {
 
     const prog = getMachineProgress(state, machine);
     const totalDrum = getMachineDrumTotal(machine);
+    const totalWeight = machine.stockMode === 'random' ? getMachineTotalWeight(machine) : 0;
 
     const paper = document.createElement('div');
     paper.className = 'minibook-paper';
@@ -165,7 +166,7 @@ export class CollectionOverlayRenderer {
       <div>
         <div class="minibook-maker">${pickLocaleText(machine.makerStamp, state.locale)}</div>
         <div class="minibook-name">${machine.code} ${pickLocaleText(machine.title, state.locale)}</div>
-        <div class="minibook-sub">${pickLocaleText(machine.subtitle, state.locale)} · ¥${machine.priceYen} · ${machine.year}</div>
+        <div class="minibook-sub">${pickLocaleText(machine.subtitle, state.locale)} · ¥${machine.priceYen}</div>
       </div>
       <div class="minibook-progress ${prog.complete ? 'done' : ''}">
         ${prog.complete ? s.completeStamp : `${prog.collected}/${prog.total}`}
@@ -190,13 +191,21 @@ export class CollectionOverlayRenderer {
 
       const meta = document.createElement('div');
       meta.className = 'booklet-meta';
+      const oddsText =
+        machine.stockMode === 'random'
+          ? (() => {
+              const pct = totalWeight > 0 ? ((item.dropWeight ?? item.stockCount) / totalWeight) * 100 : 0;
+              const pctStr = Number.isInteger(pct) ? String(pct) : pct.toFixed(1);
+              return s.randomOdds(pctStr);
+            })()
+          : s.stockOdds(item.stockCount, totalDrum);
       meta.innerHTML = `
         <div class="booklet-top">
           <span class="stamp-no">${item.no}</span>
           <span class="rarity-chip rarity-${item.rarity.toLowerCase()}">${s.rarityNames[item.rarity]}</span>
         </div>
         <div class="booklet-item-name">${unlocked ? pickLocaleText(item.name, state.locale) : s.lockedName}</div>
-        <div class="booklet-odds">${s.stockOdds(item.stockCount, totalDrum)}${unlocked ? ` · ${s.ownedCount(owned)}` : ''}</div>
+        <div class="booklet-odds">${oddsText}${unlocked ? ` · ${s.ownedCount(owned)}` : ''}</div>
       `;
 
       card.append(img, meta);

@@ -1,7 +1,7 @@
 {
-  "name": "GACHA NAMBA 82-99",
+  "name": "GACHA NAMBA",
   "short_name": "GACHA NAMBA",
-  "description": "1982–1999 Osaka Nipponbashi pixel-art Japanese gachapon simulator.",
+  "description": "Osaka Nipponbashi pixel-art Japanese gachapon simulator.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,4 +1,4 @@
-import { BANDAI_ANCHORS, BANDAI_ASPECT, getArtImage, getPosterImage } from '../content/artAssets.ts';
+import { BANDAI_ANCHORS, BANDAI_ASPECT, drawShopBackground, getArtImage, getPosterImage } from '../content/artAssets.ts';
 import { WEATHERS } from '../content/eras.ts';
 import { getMachineDrumTotal, pickLocaleText } from '../content/machines/schema.ts';
 import type { CapsuleItemDefinition, MachineDefinition } from '../content/machines/schema.ts';
@@ -308,7 +308,6 @@ export class MachineViewRenderer {
     const s = getStrings(state.locale);
     const isSoldOut = sim.capsules.length === 0 && sim.pendingRefillIds.length === 0;
     const chassisImg = getArtImage('chassis');
-    const bgImg = getArtImage(mobile ? 'shopBgMobile' : 'shopBgDesktop');
 
     const shakeX = this.shakeTime > 0 ? Math.round((Math.random() - 0.5) * this.shakeMag * 2) : 0;
     const shakeY = this.shakeTime > 0 ? Math.round((Math.random() - 0.5) * this.shakeMag * 2) : 0;
@@ -317,8 +316,7 @@ export class MachineViewRenderer {
     ctx.translate(shakeX, shakeY);
 
     // ── 1. Blurred/Dimmed Indoor Electronics Store Background ─────────
-    if (bgImg) {
-      ctx.drawImage(bgImg, -4, -4, width + 8, height + 8);
+    if (drawShopBackground(ctx, width, height, mobile, 4)) {
       fillPx(ctx, -4, -4, width + 8, height + 8, 'rgba(18, 16, 36, 0.58)');
     } else {
       drawDitherRect(ctx, -4, -4, width + 8, height + 8, '#2b2645', weather.skyTop, 2);
@@ -979,36 +977,47 @@ export class MachineViewRenderer {
     });
     fillPx(ctx, px + 14, py + 56, pw - 28, 2, '#b8a582');
 
-    const cols = 4;
-    const cellW = 70;
-    const cellH = 88;
-    const gridX = px + 18;
-    const gridY = py + 70;
+    const itemCount = machine.items.length;
+    const gridCfg =
+      itemCount <= 8
+        ? { cols: 4, gridX: px + 18, gridY: py + 70, cellW: 70, cellH: 88, boxW: 62, boxH: 78, spriteSize: 40, spritePadY: 12, labelY: 58 }
+        : itemCount <= 10
+          ? { cols: 5, gridX: px + 14, gridY: py + 68, cellW: 57, cellH: 86, boxW: 52, boxH: 78, spriteSize: 36, spritePadY: 13, labelY: 59 }
+          : (() => {
+              const cols = Math.ceil(itemCount / 3);
+              const cellW = Math.floor(280 / cols);
+              const boxW = Math.max(32, cellW - 4);
+              const cellH = 59;
+              const boxH = 54;
+              const spriteSize = Math.min(30, boxW - 8);
+              return { cols, gridX: px + 14, gridY: py + 66, cellW, cellH, boxW, boxH, spriteSize, spritePadY: 6, labelY: 41 };
+            })();
 
     machine.items.forEach((item, idx) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const cx = gridX + col * cellW;
-      const cy = gridY + row * cellH;
+      const col = idx % gridCfg.cols;
+      const row = Math.floor(idx / gridCfg.cols);
+      const cx = gridCfg.gridX + col * gridCfg.cellW;
+      const cy = gridCfg.gridY + row * gridCfg.cellH;
       const unlocked = Boolean(state.everObtained[item.id]);
 
       drawBevelBox(
         ctx,
         cx,
         cy,
-        62,
-        78,
+        gridCfg.boxW,
+        gridCfg.boxH,
         unlocked ? 'rgba(255,255,255,0.16)' : 'rgba(10,8,24,0.42)',
         item.rarity === 'SECRET' ? '#ffd84d' : unlocked ? t.dpBorder : '#4d5375',
         '#140e29',
       );
       const bob = unlocked && item.rarity === 'SECRET' ? Math.round(Math.sin(timeSec * 3.5) * 1.5) : 0;
-      drawItemSprite(ctx, item.visual, cx + 11, cy + 12 + bob, 40, !unlocked);
+      const spriteX = cx + Math.floor((gridCfg.boxW - gridCfg.spriteSize) / 2);
+      drawItemSprite(ctx, item.visual, spriteX, cy + gridCfg.spritePadY + bob, gridCfg.spriteSize, !unlocked);
       drawPixelAscii(
         ctx,
         item.no,
-        cx + 31,
-        cy + 58,
+        cx + Math.floor(gridCfg.boxW / 2),
+        cy + gridCfg.labelY,
         item.rarity === 'SECRET' ? '#ffd84d' : unlocked ? '#ffffff' : '#858db0',
         1,
         'center',

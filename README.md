@@ -15,7 +15,7 @@
 **GACHA NAMBA 82-99** is a zero-dependency, pure-frontend pixel-art Japanese gachapon simulator set in 1982–1999 Osaka Namba / Nipponbashi Den Den Town. It combines classic 80s–90s arcade visual punch, a real 2D physical capsule drum, tactile 360° ratchet crank controls, real-time Web Audio mechanical foley & era BGM, and adaptive Desktop + Mobile layouts ready for GitHub Pages.
 
 - **Genre:** Retro Arcade Gachapon Simulator (Pure Dopamine, Zero Microtransactions)
-- **Initial Test Lineup:** `#05` Skeleton Tech Gadgets (`1996 / ¥200`) & `#06` Namba Kissaten & Street Food (`1999 / ¥300`) — 14 original 24×24 pixel-art toys (24 physical capsules per drum)
+- **Initial Test Lineup:** `B4` Skeleton Tech Gadgets (`1996 / ¥200`), `B5` Namba Kissaten & Street Food (`1999 / ¥300`), and `B6` UmiusiGT Marine Squad (`1992 / ¥200`, pure-random 30-capsule drum with 8 allies + 2 secret villains, no pity/averaging) — 24 pixel-art toys across a 3×9 numbered wall (`A1`–`C9`, 27 slots including reserved)
 - **In-Game Languages:** 繁體中文 / 日本語 (1-tap toggle)
 - **Repository Docs:** English / 简体中文
 - **Stack:** Vite 6 + TypeScript 5.7 + HTML5 Canvas 2D + Web Audio API (zero runtime dependencies, zero backend)
@@ -39,7 +39,7 @@
 
 | Action | Desktop (Mouse / Keyboard) | Mobile (Touch) |
 | --- | --- | --- |
-| **Navigate Street** | Click exchanger, `#05`, `#06`, `調整中`, or recycle box | Swipe horizontally or tap bottom pills |
+| **Navigate Street** | Click exchanger, `B4`, `B5`, `B6`, `B7` (`調整中`), or recycle box | Swipe horizontally or tap bottom pills |
 | **Insert Coin** | Click coin slot, click button, or press `C` / `Space` | Tap coin slot or button |
 | **Turn 360° Crank** | Drag handle clockwise, scroll wheel, or hold `Space` / `→` | Drag handle clockwise or hold `⟳` button |
 | **Clear Micro-Jam** | Click cabinet or press `Space` | Tap cabinet or alert button |
@@ -96,7 +96,7 @@ Configured via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) wi
 **《GACHA NAMBA 82-99：难波电街扭蛋模拟器》** 是一款零运行时依赖、纯前端打造的像素风日式扭蛋机模拟器，舞台设定在 1982–1999 年大阪难波·日本桥电器街（でんでんタウン）。项目融合复古街机美术、真实 2D 物理蛋仓、360° 阻尼棘轮旋钮、纯 Web Audio 实时合成音效与三时代 BGM，并针对 PC 横屏与手机竖屏做了自适应设计，可直接托管至 GitHub Pages。
 
 - **游戏类型：** 复古街机扭蛋模拟器（零内购、纯多巴胺解压体验）
-- **首发测试机台：** `#05 電脳スケルトン小物館`（`1996 / ¥200`）与 `#06 難波純喫茶＆屋台マスコット`（`1999 / ¥300`）——共 14 款原创 `24×24` 像素玩具（每台单仓 24 颗物理蛋壳）
+- **首发测试机台：** `B4 電脳スケルトン小物`（`1996 / ¥200`）、`B5 難波純喫茶＆屋台マスコット`（`1999 / ¥300`）与 `B6 UMIUSI GT マスコット`（`1992 / ¥200`，8 友方普通款 + 2 反派隐藏款，单仓 30 颗无保底无平均纯随机封入）——3×9 机台墙全部 27 个位置统一编号（`A1`–`C9`，含预留位）
 - **游戏内语言：** 繁體中文 / 日本語（一键实时切换）
 - **仓库文档语言：** English / 简体中文
 - **技术栈：** Vite 6 + TypeScript 5.7 + HTML5 Canvas 2D + Web Audio API（零运行时依赖、零后端）
@@ -120,7 +120,7 @@ Configured via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) wi
 
 | 操作 | PC 端（鼠标 / 键盘） | 移动端（触控） |
 | --- | --- | --- |
-| **街角导航** | 点击両替機、`#05`、`#06`、`調整中` 或回收箱 | 左右滑动或点击底部快捷按钮 |
+| **街角导航** | 点击両替機、`B4`、`B5`、`B6`、`B7`（`調整中`）或回收箱 | 左右滑动或点击底部快捷按钮 |
 | **投币解锁** | 点击投币口、底部按钮，或按 `C` / `Space` | 点击投币口或底部按钮 |
 | **旋转 360° 旋钮** | 鼠标顺时针画圈拖拽、滚轮，或长按 `Space` / `→` | 手指顺时针画圈拖拽或长按 `⟳` 按钮 |
 | **轻拍解卡** | 点击机身或按 `Space` | 点击机身或提示按钮 |

@@ -369,20 +369,24 @@ body,
   cursor: pointer;
 }
 
+#game-canvas.is-hires {
+  image-rendering: auto;
+}
+
 #label-canvas {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 3;
+  z-index: 5;
   pointer-events: none;
 }
 
-/* Lightweight GPU-friendly CRT overlays */
+/* Lightweight GPU-friendly CRT overlays (layered beneath crisp Hi-DPI labels!) */
 .crt-overlay {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  z-index: 5;
+  z-index: 3;
 }
 
 .crt-raw .crt-overlay {
@@ -393,32 +397,32 @@ body,
   background:
     repeating-linear-gradient(
       to bottom,
-      rgba(0, 0, 0, 0.16) 0px,
-      rgba(0, 0, 0, 0.16) 1px,
+      rgba(0, 0, 0, 0.055) 0px,
+      rgba(0, 0, 0, 0.055) 1px,
       transparent 1px,
-      transparent 3px
+      transparent 4px
     ),
-    radial-gradient(circle at center, transparent 58%, rgba(10, 4, 24, 0.38) 100%);
+    radial-gradient(ellipse at center, transparent 74%, rgba(8, 10, 18, 0.14) 100%);
 }
 
 .crt-astro .crt-overlay {
   background:
     repeating-linear-gradient(
       to bottom,
-      rgba(0, 0, 0, 0.24) 0px,
-      rgba(0, 0, 0, 0.24) 1px,
+      rgba(0, 0, 0, 0.095) 0px,
+      rgba(0, 0, 0, 0.095) 1px,
       transparent 1px,
-      transparent 2px
+      transparent 3px
     ),
     repeating-linear-gradient(
       to right,
-      rgba(255, 80, 120, 0.04) 0px,
-      rgba(80, 255, 160, 0.04) 1px,
-      rgba(80, 160, 255, 0.04) 2px,
+      rgba(255, 80, 120, 0.02) 0px,
+      rgba(80, 255, 160, 0.02) 1px,
+      rgba(80, 160, 255, 0.02) 2px,
       transparent 3px
     ),
-    radial-gradient(circle at center, transparent 52%, rgba(8, 3, 18, 0.5) 100%);
-  box-shadow: inset 0 0 28px rgba(100, 240, 255, 0.12);
+    radial-gradient(ellipse at center, transparent 68%, rgba(8, 10, 22, 0.20) 100%);
+  box-shadow: inset 0 0 18px rgba(100, 240, 255, 0.06);
 }
 
 /* ─── Bottom Contextual Action Dock ───────────────────────────────── */

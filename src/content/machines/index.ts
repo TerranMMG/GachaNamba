@@ -1,5 +1,6 @@
 import { m05SkeletonTech } from './m05-skeleton-tech.ts';
 import { m06NambaKissaten } from './m06-namba-kissaten.ts';
+import { umiusiGtMachine } from './umiusi-gt.ts';
 import type { CapsuleItemDefinition, MachineDefinition } from './schema.ts';
 
 /**
@@ -12,6 +13,7 @@ import type { CapsuleItemDefinition, MachineDefinition } from './schema.ts';
 export const MACHINES: MachineDefinition[] = [
   m05SkeletonTech,
   m06NambaKissaten,
+  umiusiGtMachine,
 ];
 
 export function getMachineById(id: string): MachineDefinition | undefined {

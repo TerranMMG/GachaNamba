@@ -2,7 +2,8 @@ import type { MachineDefinition } from './schema.ts';
 
 export const m06NambaKissaten: MachineDefinition = {
   id: 'm06-namba-kissaten',
-  code: '#06',
+  code: 'B5',
+  wallSlot: { row: 1, col: 4 },
   year: 1999,
   priceYen: 300,
   chassis: 'slim_twin',
@@ -24,8 +25,8 @@ export const m06NambaKissaten: MachineDefinition = {
     ja: '全7種・シークレット入り',
   },
   makerStamp: {
-    zhTW: '浪速食品模型 ' + "'99",
-    ja: '浪速サンプル工房 ' + "'99",
+    zhTW: '浪速食品模型',
+    ja: '浪速サンプル工房',
   },
   posterUrl: './assets/art/poster-m06.png',
   items: [

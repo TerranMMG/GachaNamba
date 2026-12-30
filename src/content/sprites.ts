@@ -39,7 +39,7 @@ function matrix(
 }
 
 const PAINTERS: Record<string, SpritePainter> = {
-  // #05-01 Translucent purple digital pet egg
+  // B4-01 Translucent purple digital pet egg
   m05_pet(ctx) {
     const pal: Record<string, string> = {
       o: '#1a112b',
@@ -82,7 +82,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 9, 7, 1, 1, '#e6ffdc');
   },
 
-  // #05-02 Aqua translucent pocket pager
+  // B4-02 Aqua translucent pocket pager
   m05_pager(ctx) {
     const pal: Record<string, string> = {
       o: '#0e1f26',
@@ -118,7 +118,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 20, 0, 2, 2, '#ff6b9a');
   },
 
-  // #05-03 Amber translucent MiniDisc
+  // B4-03 Amber translucent MiniDisc
   m05_md(ctx) {
     const pal: Record<string, string> = {
       o: '#29150b',
@@ -156,7 +156,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 13, 6, 1, 6, '#ff91c7');
   },
 
-  // #05-04 Clear blue gamepad charm
+  // B4-04 Clear blue gamepad charm
   m05_pad(ctx) {
     const pal: Record<string, string> = {
       o: '#101830',
@@ -191,7 +191,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 8, 7, 8, 1, '#31a88e');
   },
 
-  // #05-05 Neon green cassette keychain
+  // B4-05 Neon green cassette keychain
   m05_tape(ctx) {
     const pal: Record<string, string> = {
       o: '#0c2418',
@@ -224,7 +224,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 2, 1, 3, 1, '#cfdbe8');
   },
 
-  // #05-06 Smoke handheld console
+  // B4-06 Smoke handheld console
   m05_handheld(ctx) {
     const pal: Record<string, string> = {
       o: '#12131f',
@@ -266,7 +266,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 14, 15, 2, 3, '#c7a454');
   },
 
-  // #05-SP Aurora glow-in-dark skeleton console
+  // B4-SP Aurora glow-in-dark skeleton console
   m05_aurora(ctx) {
     const pal: Record<string, string> = {
       o: '#1b3042',
@@ -307,7 +307,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 20, 17, 2, 1, '#fff48f');
   },
 
-  // #06-01 Melon cream soda
+  // B5-01 Melon cream soda
   m06_soda(ctx) {
     const pal: Record<string, string> = {
       o: '#1b1a29',
@@ -349,7 +349,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     ], pal);
   },
 
-  // #06-02 Namba takoyaki wooden boat
+  // B5-02 Namba takoyaki wooden boat
   m06_takoyaki(ctx) {
     const pal: Record<string, string> = {
       o: '#29150d',
@@ -386,7 +386,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 10, 0, 1, 3, '#fff9e6');
   },
 
-  // #06-03 Classic kissaten omurice
+  // B5-03 Classic kissaten omurice
   m06_omurice(ctx) {
     const pal: Record<string, string> = {
       o: '#2e1612',
@@ -418,7 +418,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 5, 11, 1, 1, '#7cf06e');
   },
 
-  // #06-04 Morning thick toast & coffee set
+  // B5-04 Morning thick toast & coffee set
   m06_toast(ctx) {
     const pal: Record<string, string> = {
       o: '#2b1911',
@@ -461,7 +461,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 18, 3, 1, 3, '#fff5e0');
   },
 
-  // #06-05 Showa pudding a la mode
+  // B5-05 Showa pudding a la mode
   m06_pudding(ctx) {
     const pal: Record<string, string> = {
       o: '#241418',
@@ -497,7 +497,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     ], pal);
   },
 
-  // #06-06 Glowing Junkissa mini signboard
+  // B5-06 Glowing Junkissa mini signboard
   m06_neon(ctx) {
     const pal: Record<string, string> = {
       o: '#1f0d24',
@@ -537,7 +537,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 20, 12, 1, 2, '#47f0ff');
   },
 
-  // #06-SP Solid Gold Takoyaki Signboard charm
+  // B5-SP Solid Gold Takoyaki Signboard charm
   m06_gold_tako(ctx) {
     const pal: Record<string, string> = {
       o: '#331d05',
@@ -573,6 +573,417 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 1, 5, 2, 1, '#ffffff');
     px(ctx, 21, 9, 2, 1, '#ffffff');
     px(ctx, 22, 8, 1, 3, '#fff7ad');
+  },
+
+  // B6-01 UmiusiGT Great Sea Slug (P1 Captain)
+  umiusi_captain(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      r: '#ff66a6',
+      p: '#ffa6cc',
+      b: '#3388ff',
+      d: '#1b4aa6',
+      l: '#78beff',
+      y: '#ffe359',
+      g: '#d99414',
+      G: '#ffc928',
+      a: '#f5a642',
+      w: '#ffffff',
+      s: '#3b2c22',
+      c: '#63f2ff',
+    };
+    matrix(ctx, 2, 3, [
+      '....k..k....k..k....',
+      '...krk..k..k..krk...',
+      '...kpk..kkkk..kpk...',
+      '....kbkkGGGGkkbk....',
+      '...ksgGwaGGwaGgsk...',
+      '...kkgGaaGGaaGgkk...',
+      '..krkbbblbbblbbkrk..',
+      '.kpkbblbbbbbbbdbkpk.',
+      '.krkbbybbblbbbybkrk.',
+      'kpkbbblbbyybbbdbkpk.',
+      '.krkbbbbbllbbbdbkrk.',
+      '.krkbbbbyybbbbdbkrk.',
+      '..krkbbblbbbybbkrk..',
+      '.kpkbbbbbbbbbbdbkpk.',
+      '..krkbbrckcrbbkrk...',
+      '..kpkkrpcrcpcrkpk...',
+      '...krkpkkrkpkkrk....',
+      '....kkk..kk..kkk....',
+    ], pal);
+    // Subtle Cola-Ice cyan sparkle accents
+    px(ctx, 20, 4, 1, 1, '#63f2ff');
+    px(ctx, 2, 19, 2, 1, '#63f2ff');
+    px(ctx, 3, 18, 1, 3, '#c9faff');
+  },
+
+  // B6-02 UmiusiGT Coral Co-Captain (P2)
+  umiusi_p2_slug(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      r: '#ff66a6',
+      d: '#e8357c',
+      l: '#ff9ac5',
+      m: '#32e6b7',
+      M: '#a8ffe4',
+      c: '#63f2ff',
+      y: '#ffe359',
+      t: '#2bb39e',
+      g: '#d99414',
+      G: '#ffc928',
+      a: '#c9faff',
+      w: '#ffffff',
+      s: '#3b2c22',
+    };
+    matrix(ctx, 2, 3, [
+      '....k..k....k..k....',
+      '...kmk..k..k..kmk...',
+      '...kMk..kkkk..kMk...',
+      '....ktkkGGGGkktk....',
+      '...kstGwaGGwaGtsk...',
+      '...kktGaaGGaaGtkk...',
+      '..kmkrrrlrrrlrrkmk..',
+      '.kMkrrmrrrrrrrdmkMk.',
+      '.kmkrryrrrlrrryrkmk.',
+      'kMkrrrlrryyrrrdrkMk.',
+      '.kmkrrrrrllrrrdrkmk.',
+      '.kmkrrrryyrrrrdrkmk.',
+      '..kmkrrrlrrryrrkmk..',
+      '.kMkrrrrrrrrrrdrkMk.',
+      '..kmkrrMckcrMrrkmk..',
+      '..kMkkMrcrcrMkkMk...',
+      '...kmkMkkrrkkMkmk...',
+      '....kkk..kk..kkk....',
+    ], pal);
+    px(ctx, 2, 5, 1, 1, '#a8ffe4');
+    px(ctx, 21, 18, 1, 2, '#ff9ac5');
+  },
+
+  // B6-03 UmiusiGT Finest Pigeon
+  umiusi_pigeon(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      g: '#9aa8ba',
+      d: '#4b5568',
+      l: '#edf2f7',
+      w: '#ffffff',
+      t: '#2bb39e',
+      r: '#e8353e',
+      y: '#ffc928',
+      a: '#f5a642',
+      h: '#cbd5e1',
+    };
+    matrix(ctx, 3, 4, [
+      '.......k..k.......',
+      '......kykk........',
+      '.....kggggk.......',
+      '....kagkkgak......',
+      '....kaglkgak......',
+      '.....kttttk.......',
+      '....krwrwrwrk.....',
+      '...kkrwrrrrkrk....',
+      '.kkggklllllkgkggk.',
+      'kggddglllllgddggk.',
+      'kgddggllllllggddgk',
+      '.kggkgllllllgkggk.',
+      '..kkk.kllllk.kkk..',
+      '......kggggk......',
+      '.......kkkk.......',
+    ], pal);
+    // Retro headset boom mic & headband highlight
+    px(ctx, 7, 5, 2, 1, '#cbd5e1');
+    px(ctx, 13, 8, 2, 1, '#4b5568');
+    px(ctx, 15, 7, 1, 2, '#130d24');
+    // tiny sparkle
+    px(ctx, 19, 4, 1, 1, '#ffc928');
+  },
+
+  // B6-04 UmiusiGT Moon Jellyfish
+  umiusi_jellyfish(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      l: '#c4a1ff',
+      d: '#8e68db',
+      c: '#7ff6ff',
+      w: '#ffffff',
+      p: '#ff99df',
+    };
+    matrix(ctx, 4, 5, [
+      '.....kkkkkk.....',
+      '...kkccwwcckk...',
+      '..kcccllllccck..',
+      '.kcllppllppclck.',
+      '.kcllpllplllldk.',
+      'kcllkwllwklllddk',
+      'kclllllllldllddk',
+      '.kkddddddddddkk.',
+      '..kc.kl.kl.k.ck.',
+      '..k..k..k..k..k.',
+      '...k..k..k..k...',
+      '..kc.kl..k.k.ck.',
+      '...k..k..k..k...',
+      '..k...k...k..k..',
+    ], pal);
+    // Bio-arc electricity flecks
+    px(ctx, 2, 7, 1, 2, '#7ff6ff');
+    px(ctx, 1, 8, 1, 1, '#ffffff');
+    px(ctx, 21, 9, 1, 2, '#7ff6ff');
+    px(ctx, 22, 10, 1, 1, '#c4a1ff');
+  },
+
+  // B6-05 UmiusiGT Pufferfish
+  umiusi_pufferfish(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      s: '#fff8dc',
+      a: '#f59e3b',
+      b: '#b86614',
+      h: '#ffb64d',
+      c: '#ffe8a3',
+      d: '#f0ce7f',
+      w: '#ffffff',
+      p: '#ff66a6',
+    };
+    matrix(ctx, 2, 2, [
+      '.........kk.........',
+      '........kssk........',
+      '...kk..khhhhk..kk...',
+      '..ksskkaahhaakssk...',
+      '...khhhaabaaahhhk...',
+      '..khaaahhaahhaaahk..',
+      '.kshaaahhaahhaaahsk.',
+      '.kkhhaakwkakwkaahkk.',
+      'ksshcchkkchkkchchssk',
+      'ksscccspccccpscccssk',
+      '.kkccccccccccdccckk.',
+      '.kshcccdddddddccchsk',
+      '..kscdddddddddddcs..',
+      '...kkdddddssddddkk..',
+      '..ksskddddddddkssk..',
+      '...kk..kssssk..kk...',
+      '........kkkk........',
+    ], pal);
+    // crisp top-left eye glints
+    px(ctx, 9, 9, 1, 1, '#ffffff');
+    px(ctx, 14, 9, 1, 1, '#ffffff');
+    // tiny cryo bubble
+    px(ctx, 20, 3, 2, 2, '#c9faff');
+    px(ctx, 20, 3, 1, 1, '#ffffff');
+  },
+
+  // B6-06 UmiusiGT Mantis Shrimp Gunner
+  umiusi_mantis(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      e: '#2ed8a3',
+      d: '#199a73',
+      c: '#63f2ff',
+      r: '#e8353e',
+      o: '#ff6e54',
+      w: '#ffffff',
+      y: '#ffe359',
+      b: '#3388ff',
+    };
+    matrix(ctx, 4, 5, [
+      '..kcccccccccck..',
+      '.kcwwwo..owwwck.',
+      '.kkoowk..kwoook.',
+      '..kkkyk..kykkk..',
+      '....kkrkkrkk....',
+      '...krrrrrrrrrk..',
+      '...keeceecddkrk.',
+      '....keeeedddk...',
+      '...keeecceddk...',
+      '....keeeekdk....',
+      '...keeecceddk...',
+      '....keeeeedk....',
+      '...koobbbbook...',
+      '....kkkkkkkk....',
+    ], pal);
+    // flowing red bandana tail & cavitation spark
+    px(ctx, 17, 10, 2, 1, '#e8353e');
+    px(ctx, 19, 11, 2, 1, '#e8353e');
+    px(ctx, 2, 6, 1, 2, '#63f2ff');
+    px(ctx, 1, 7, 1, 1, '#ffffff');
+    px(ctx, 21, 6, 1, 2, '#63f2ff');
+  },
+
+  // B6-07 UmiusiGT Night Heron Sentinel
+  umiusi_heron(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      n: '#1f2a44',
+      N: '#2e3e63',
+      w: '#f4f7fa',
+      s: '#d6e0ec',
+      g: '#6a7b96',
+      r: '#e8353e',
+      a: '#f5a642',
+      b: '#2b3245',
+      y: '#ffc928',
+      B: '#3388ff',
+      c: '#63f2ff',
+    };
+    matrix(ctx, 2, 1, [
+      '....................',
+      '....................',
+      '....................',
+      '......kkkkkk........',
+      '.kkkkkNNNNNNkkk.....',
+      'kbbbbNnnNnnnwwwkk...',
+      '.kbbbnrNaNnnnkkwwk..',
+      '..kbbwsswwwwNnnkkk..',
+      '...kkwwwwwwwNnnwwk..',
+      '...kwwBBywwNggNnnwk.',
+      '..kwwwyBBwggggggNkk.',
+      '..kwwwwwwgggggggNk..',
+      '..kwwwwwsgggggggNk..',
+      '..kwwwwwsggggggNnk..',
+      '...kwwwssgggggNnk...',
+      '...kwwssssNggnnk....',
+      '....ksssssNNNNk.....',
+      '.....kkkkkknnk......',
+      '......kyk..kyk......',
+      '.....kyyk..kyyk.....',
+      '......kkk...kkk.....',
+      '....................',
+    ], pal);
+    px(ctx, 20, 3, 1, 1, '#ffc928');
+    px(ctx, 19, 4, 2, 1, '#fff6d6');
+  },
+
+  // B6-08 UmiusiGT Blue-Ringed Octopus
+  umiusi_octopus(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      d: '#4468e0',
+      l: '#7c9bff',
+      o: '#f5e1b0',
+      w: '#ffffff',
+      h: '#c8d2e6',
+      r: '#e8353e',
+      y: '#ffc928',
+      b: '#3388ff',
+      c: '#63f2ff',
+    };
+    matrix(ctx, 2, 1, [
+      '.....kkkkkkkkkk.....',
+      '...kkhhhhhhhhhhkk...',
+      '..khkddddddddddkrkk.',
+      '.khkdbbbddbbbddkryrk',
+      '.khkdbcbddbcbddkrrk.',
+      '.khkdbbbddbbbdbbbdk.',
+      'khhkddllllddddbcbdk.',
+      'khhkdwwwddwwwdbbbdk.',
+      'khhkdkkkddkkkdddddk.',
+      '.khkdwwwodwwwoodddk.',
+      '.khhkooooooooooodk..',
+      '..kkhhkoooooooodk...',
+      '....kkdddddddddkk...',
+      '...kddoooooooooodk..',
+      '.kkddoododddodooddkk',
+      'kddkdkdkdkkdkdkdkddk',
+      'kokkdkokdkkdkokdkkok',
+      '.kkkdkdkdkkdkdkdkkk.',
+      '...kokdkokkokdkok...',
+      '...kkkokkkkkkokkk...',
+      '.....kkk....kkk.....',
+      '....................',
+    ], pal);
+    px(ctx, 2, 3, 1, 1, '#63f2ff');
+    px(ctx, 21, 12, 1, 1, '#63f2ff');
+  },
+
+  // B6-SP1 SECRET: Evil Land Slug Emperor (strictly SINGLE golden arch prop)
+  umiusi_emperor(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      r: '#e8353e',
+      d: '#a81c24',
+      g: '#ffc928',
+      y: '#fff4a6',
+      s: '#82a63c',
+      l: '#b8d470',
+      b: '#567322',
+      w: '#ffffff',
+      c: '#f4ecd8',
+    };
+    matrix(ctx, 2, 1, [
+      '....ky..........yk..',
+      '....kgk.kkkkkk.kgk..',
+      '.....kkkrgrgrgkkk...',
+      '....kkrrrggrgrrrkk..',
+      '...kgggrrrrrrrrrggk.',
+      '...kdkkwwsssswwkkdk.',
+      '...kgk.kwksskwk.kgk.',
+      '..kgrk..kssssk..krgk',
+      '..kgrk.ksllllsk.krgk',
+      '..kgrk.ksbkkbsk.krgk',
+      '.kggrk.kssbbssk.krgk',
+      '.kgdrkksssssssskkrgk',
+      '.kgdrrkssllllsskrgdk',
+      '.kddrrksbssssbskrddk',
+      '..kkddkssbggbsskkdk.',
+      '...kkkksskgkgksskkk.',
+      '......ksskg.gkss....',
+      '.....kbbkg...gkbbk..',
+      '.....kkkrrrrrrrkkk..',
+      '.......krcccccrk....',
+      '.......krrrrrrrk....',
+      '........kkkkkkk.....',
+    ], pal);
+    // Secret glitter sparkles
+    px(ctx, 1, 4, 2, 1, '#fff4a6');
+    px(ctx, 2, 3, 1, 3, '#fff4a6');
+    px(ctx, 21, 9, 2, 1, '#ffc928');
+    px(ctx, 22, 8, 1, 3, '#fff4a6');
+  },
+
+  // B6-SP2 SECRET: Chairman Land Slug Omega framed inside a SINGLE parabolic golden arch
+  umiusi_chairman(ctx) {
+    const pal: Record<string, string> = {
+      k: '#130d24',
+      g: '#ffc928',
+      y: '#fff6b8',
+      G: '#c9830e',
+      r: '#e8353e',
+      d: '#a81c24',
+      c: '#f4ecd8',
+      w: '#ffffff',
+      s: '#82a63c',
+      l: '#b8d470',
+      b: '#567322',
+    };
+    matrix(ctx, 1, 1, [
+      '.......kggggggk.......',
+      '.....kgyyyggyyyk......',
+      '....kgyg..kk..gyk.....',
+      '...kggk.kkrgrk.kggk...',
+      '..kggk.kggrrggk.kggk..',
+      '..kgk.kgkrrrrkgk.kgk..',
+      '.kggk..kkwkkwkk..kggk.',
+      '.kggk.kkskssks...kggk.',
+      '.kGgk.kgksllskgk.kgGk.',
+      '.kGgk.kgkskkskgk.kgGk.',
+      '.kGgk.kdrkggkrdk.kgGk.',
+      '.kGgk.kdrrgrrrdk.kgGk.',
+      '.kGgk.kddrsrrddk.kgGk.',
+      '.kGgk..kksllskk..kgGk.',
+      '.kGgk..ksbbbbbk..kgGk.',
+      'krrrrrrrrrrrrrrrrrrrrk',
+      'krccwwwwwwwwwwwwwwccrk',
+      'krccccccccccccccccccrk',
+      'kddddddddddddddddddddk',
+      '.kkkkkkkkkkkkkkkkkkkk.',
+    ], pal);
+    // Secret diamond sparkles
+    px(ctx, 1, 2, 2, 1, '#ffffff');
+    px(ctx, 2, 1, 1, 3, '#fff6b8');
+    px(ctx, 21, 3, 2, 1, '#fff6b8');
+    px(ctx, 22, 2, 1, 3, '#ffc928');
+    px(ctx, 2, 21, 2, 1, '#ffc928');
+    px(ctx, 20, 21, 2, 1, '#fff6b8');
   },
 };
 

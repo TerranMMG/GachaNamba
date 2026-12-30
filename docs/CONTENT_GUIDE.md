@@ -16,12 +16,15 @@ Adding a brand-new gachapon machine or replacing toy artwork takes only a few mi
 Copy `src/content/machines/m05-skeleton-tech.ts` to a new file such as `src/content/machines/m01-rubber-wrestler.ts` and customize:
 
 - `id`: unique machine identifier (e.g. `'m01-rubber-wrestler'`)
-- `code`: display stamp (e.g. `'#01'`)
+- `code`: display stamp matching the 3×9 wall code (e.g. `'B4'`, `'B5'`, `'B6'`)
+- `wallSlot` (optional): explicit `{ row: 0 | 1 | 2, col: 0..8 }` (`A`–`C`, `1`–`9`) on the 27-slot storefront wall
 - `year`: `1982`–`1999`
 - `priceYen`: `100`, `200`, or `300`
+- `stockMode` (optional): `'fixed'` (default, exact `stockCount` per drum) or `'random'` (pure-random independent weighted draws with no pity or averaging)
+- `drumCapacity` (required for `'random'`): total capsules sampled per fresh drum (`6`–`60`)
 - `theme`: body/accent/DP sheet colors
 - `title`, `subtitle`, `makerStamp`: `{ zhTW, ja }`
-- `items`: array of capsules. `stockCount` directly sets how many physical capsules go into one fresh drum (total per drum must be `6`–`60`).
+- `items`: array of capsules. In `'fixed'` mode, `stockCount` sets exact physical capsules per drum (total `6`–`60`). In `'random'` mode, set `stockCount: 0` and provide positive `dropWeight` values for each item.
 
 ### 2. Register It in `src/content/machines/index.ts`
 
@@ -70,12 +73,15 @@ npm run typecheck && npm test && npm run build
 复制 `src/content/machines/m05-skeleton-tech.ts` 为例如 `src/content/machines/m01-rubber-wrestler.ts`，按需修改：
 
 - `id`：全局唯一机台 ID（如 `'m01-rubber-wrestler'`）
-- `code`：机台编号印章（如 `'#01'`）
+- `code`：对应 3×9 机台墙编号印章（如 `'B4'`、`'B5'`、`'B6'`）
+- `wallSlot`（可选）：显式指定 27 位机台墙坐标 `{ row: 0 | 1 | 2, col: 0..8 }`（行 `A`–`C`，列 `1`–`9`）
 - `year`：年份（`1982`–`1999`）
 - `priceYen`：单次价格（`100` / `200` / `300`）
+- `stockMode`（可选）：`'fixed'`（默认，按 `stockCount` 固定配比装入）或 `'random'`（无保底、无平均处理的纯随机独立加权抽取）
+- `drumCapacity`（`'random'` 模式必填）：单仓纯随机装入的总颗数（`6`–`60`）
 - `theme`：机身与 DP 台纸配色
 - `title`、`subtitle`、`makerStamp`：`{ zhTW, ja }` 双语字段
-- `items`：扭蛋列表。`stockCount` 直接决定单仓装入的实体蛋壳颗数（单机总数范围 `6`–`60`），改爆率只需改数字。
+- `items`：扭蛋列表。`'fixed'` 模式下 `stockCount` 直接决定单仓实体蛋壳颗数（总数 `6`–`60`）；`'random'` 模式下可将 `stockCount` 设为 `0`，并用正数 `dropWeight` 指定各款相对权重。
 
 ### 2. 在 `src/content/machines/index.ts` 注册一行
 

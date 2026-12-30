@@ -90,7 +90,7 @@ export function createInitialState(
     locale,
     era: '1992',
     weather: 'rain_night',
-    crtMode: 'trinitron',
+    crtMode: 'raw',
     sfxEnabled: true,
     bgmEnabled: true,
     freePlay: false,

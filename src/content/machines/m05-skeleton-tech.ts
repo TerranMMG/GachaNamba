@@ -2,7 +2,8 @@ import type { MachineDefinition } from './schema.ts';
 
 export const m05SkeletonTech: MachineDefinition = {
   id: 'm05-skeleton-tech',
-  code: '#05',
+  code: 'B4',
+  wallSlot: { row: 1, col: 3 },
   year: 1996,
   priceYen: 200,
   chassis: 'station_99',
@@ -24,8 +25,8 @@ export const m05SkeletonTech: MachineDefinition = {
     ja: '全7種・シークレット入り',
   },
   makerStamp: {
-    zhTW: '難波電腦玩具 ' + "'96",
-    ja: '難波電脳ホビー ' + "'96",
+    zhTW: '難波電腦玩具',
+    ja: '難波電脳ホビー',
   },
   posterUrl: './assets/art/poster-m05.png',
   items: [
@@ -38,8 +39,8 @@ export const m05SkeletonTech: MachineDefinition = {
         ja: 'スケルトン育成たまご',
       },
       flavor: {
-        zhTW: '96年風靡大街小巷的掌上育成玩具，透過紫殼能窺見裡頭的綠色電路板。',
-        ja: '96年に大流行した携帯育成トイ。うっすら透ける緑の基板がポイント。',
+        zhTW: '風靡大街小巷的掌上育成玩具，透過紫殼能窺見裡頭的綠色電路板。',
+        ja: '大流行した携帯育成トイ。うっすら透ける緑の基板がポイント。',
       },
       stockCount: 5,
       sellPriceYen: 100,

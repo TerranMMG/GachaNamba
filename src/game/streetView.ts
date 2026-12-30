@@ -1,24 +1,24 @@
 import {
   BANDAI_LOWER_ANCHORS,
-  BANDAI_LOWER_ASPECT,
+  BANDAI_MID_ANCHORS,
   BANDAI_UPPER_ANCHORS,
-  BANDAI_UPPER_ASPECT,
   BIN_ANCHORS,
   CHANGER_ANCHORS,
+  drawShopBackground,
   getArtImage,
   getDecorPosterKey,
   getPosterImage,
 } from '../content/artAssets.ts';
 import { WEATHERS } from '../content/eras.ts';
 import { MACHINES } from '../content/machines/index.ts';
-import type { MachineDefinition } from '../content/machines/schema.ts';
+import { WALL_COLS, formatWallSlotCode, pickLocaleText } from '../content/machines/schema.ts';
+import type { MachineDefinition, WallRowIndex } from '../content/machines/schema.ts';
 import type { DrumSimulation } from '../engine/capsulePhysics.ts';
 import type { LabelLayer } from '../engine/labelLayer.ts';
 import {
   drawBevelBox,
   drawCornerBrackets,
   drawDitherRect,
-  drawPixelAscii,
   drawPixelBill,
   drawPixelCapsule,
   drawPixelCoin,
@@ -30,15 +30,353 @@ import { getMachineProgress } from './state.ts';
 import type { GameState } from './state.ts';
 
 export type StationKind = 'changer' | 'machine' | 'soon' | 'bin';
+export type BandaiTier = 'top' | 'mid' | 'bot';
 
 export interface StreetStation {
   kind: StationKind;
   id: string;
   machine?: MachineDefinition;
+  row?: WallRowIndex;
+  col?: number;
+  /** Storefront 3×9 rack position label, e.g. 'A1'..'C9' */
+  slotCode?: string;
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+/**
+ * Single source of truth for true-scale 3-tier Bandai Gashapon Station wall geometry.
+ * Real-world ref: 280 mm W × 450 mm D × 1,275–1,300 mm (2-tier) / ~1,910 mm (3-tier).
+ * Desktop scale: ~90 px/m at the machine front plane (3 × 28px × 58/56/58px = 172px ≈ 1.91m).
+ */
+export const STREET_LAYOUT = {
+  desktop: {
+    floorY: 298,
+    bankX: 189,
+    colW: 28,
+    numCols: 9,
+    topH: 58,
+    midH: 56,
+    botH: 58,
+    changer: { x: 140, w: 44, h: 122 },
+    bin: { x: 449, w: 40, h: 96 },
+  },
+  mobile: {
+    floorOffsetFromBottom: 92,
+    unitW: 64,
+    topH: 132,
+    midH: 128,
+    botH: 132,
+    changer: { w: 96, h: 276 },
+    gap: 12,
+    bankStartWorldX: 60, // changer half-width (48) + gap (12)
+    bin: { w: 88, h: 212 },
+  },
+  /** Fill order for interactive machines: Middle (eye-level) → Bottom → Top. */
+  rowOrder: [1, 2, 0] as readonly (0 | 1 | 2)[],
+} as const;
+
+export function computeTooltipBox(
+  pointerX: number,
+  pointerY: number,
+  boxW: number,
+  boxH: number,
+  viewW: number,
+  viewH: number,
+): { x: number; y: number } {
+  const margin = 6;
+  let x = Math.round(pointerX + 10);
+  if (x + boxW > viewW - margin) {
+    x = Math.round(pointerX - boxW - 10);
+  }
+  x = Math.max(margin, Math.min(Math.max(margin, viewW - boxW - margin), x));
+
+  let y = Math.round(pointerY - boxH - 8);
+  if (y < margin) {
+    y = Math.round(pointerY + 12);
+  }
+  y = Math.max(margin, Math.min(Math.max(margin, viewH - boxH - margin), y));
+  return { x, y };
+}
+
+export function getMobileSnapOffsetForCount(
+  stationIndex: number,
+  machineCount: number = MACHINES.length,
+): number {
+  const m = STREET_LAYOUT.mobile;
+  if (stationIndex <= 0) return 0;
+  if (stationIndex <= machineCount + 1) {
+    return m.bankStartWorldX + stationIndex * m.unitW + m.unitW / 2;
+  }
+  const totalBankCols = machineCount + 3;
+  return m.bankStartWorldX + totalBankCols * m.unitW + m.gap + m.bin.w / 2;
+}
+
+export function computeStreetStations(
+  width: number,
+  height: number,
+  mobile: boolean,
+  cameraX = 0,
+  machines: readonly MachineDefinition[] = MACHINES,
+): StreetStation[] {
+  const stations: StreetStation[] = [];
+  if (mobile) {
+    const m = STREET_LAYOUT.mobile;
+    const floorY = height - m.floorOffsetFromBottom;
+    const botY = floorY - m.botH;
+    const midY = botY - m.midH;
+    const originX = Math.round(width / 2 - cameraX);
+
+    stations.push({
+      kind: 'changer',
+      id: 'changer',
+      x: originX - m.changer.w / 2,
+      y: floorY - m.changer.h,
+      w: m.changer.w,
+      h: m.changer.h,
+    });
+
+    machines.forEach((machine, idx) => {
+      const col = idx + 1; // col 0 is left decorative column
+      stations.push({
+        kind: 'machine',
+        id: machine.id,
+        machine,
+        row: 1,
+        col,
+        slotCode: machine.code,
+        x: originX + m.bankStartWorldX + col * m.unitW,
+        y: midY,
+        w: m.unitW,
+        h: m.midH,
+      });
+    });
+
+    const soonCol = machines.length + 1;
+    const lastMachine = machines[machines.length - 1];
+    const soonCode =
+      lastMachine?.wallSlot && lastMachine.wallSlot.col + 1 < WALL_COLS
+        ? formatWallSlotCode(lastMachine.wallSlot.row, lastMachine.wallSlot.col + 1)
+        : formatWallSlotCode(1, Math.min(WALL_COLS - 1, machines.length));
+    stations.push({
+      kind: 'soon',
+      id: 'soon',
+      row: 1,
+      col: soonCol,
+      slotCode: soonCode,
+      x: originX + m.bankStartWorldX + soonCol * m.unitW,
+      y: midY,
+      w: m.unitW,
+      h: m.midH,
+    });
+
+    const totalBankCols = machines.length + 3;
+    stations.push({
+      kind: 'bin',
+      id: 'bin',
+      x: originX + m.bankStartWorldX + totalBankCols * m.unitW + m.gap,
+      y: floorY - m.bin.h,
+      w: m.bin.w,
+      h: m.bin.h,
+    });
+  } else {
+    const d = STREET_LAYOUT.desktop;
+    const floorY = d.floorY;
+    const botY = floorY - d.botH;
+    const midY = botY - d.midH;
+    const topY = midY - d.topH;
+    const rowY: Record<0 | 1 | 2, number> = { 0: topY, 1: midY, 2: botY };
+    const rowH: Record<0 | 1 | 2, number> = { 0: d.topH, 1: d.midH, 2: d.botH };
+
+    stations.push({
+      kind: 'changer',
+      id: 'changer',
+      x: d.changer.x,
+      y: floorY - d.changer.h,
+      w: d.changer.w,
+      h: d.changer.h,
+    });
+
+    // Prefer explicit non-colliding wallSlot placements; otherwise pack centered along rowOrder.
+    const occupied = new Set<string>();
+    let allExplicitValid = machines.length > 0 && machines.length < d.numCols * 3;
+    if (allExplicitValid) {
+      for (const machine of machines) {
+        const ws = machine.wallSlot;
+        if (!ws || (ws.row !== 0 && ws.row !== 1 && ws.row !== 2) || !Number.isInteger(ws.col) || ws.col < 0 || ws.col >= d.numCols) {
+          allExplicitValid = false;
+          break;
+        }
+        const key = `${ws.row}:${ws.col}`;
+        if (occupied.has(key)) {
+          allExplicitValid = false;
+          break;
+        }
+        occupied.add(key);
+      }
+    }
+
+    if (allExplicitValid) {
+      for (const machine of machines) {
+        const { row, col } = machine.wallSlot!;
+        stations.push({
+          kind: 'machine',
+          id: machine.id,
+          machine,
+          row,
+          col,
+          slotCode: formatWallSlotCode(row, col),
+          x: d.bankX + col * d.colW,
+          y: rowY[row],
+          w: d.colW,
+          h: rowH[row],
+        });
+      }
+
+      // Place 'soon' (調整中) at the next unoccupied slot after the last machine along rowOrder.
+      const linearOrder: Array<{ row: WallRowIndex; col: number }> = [];
+      for (const row of STREET_LAYOUT.rowOrder) {
+        for (let col = 0; col < d.numCols; col += 1) {
+          linearOrder.push({ row, col });
+        }
+      }
+      const lastSlot = machines[machines.length - 1].wallSlot!;
+      const lastIdx = linearOrder.findIndex((p) => p.row === lastSlot.row && p.col === lastSlot.col);
+      for (let offset = 1; offset <= linearOrder.length; offset += 1) {
+        const candidate = linearOrder[(lastIdx + offset) % linearOrder.length];
+        if (!occupied.has(`${candidate.row}:${candidate.col}`)) {
+          stations.push({
+            kind: 'soon',
+            id: 'soon',
+            row: candidate.row,
+            col: candidate.col,
+            slotCode: formatWallSlotCode(candidate.row, candidate.col),
+            x: d.bankX + candidate.col * d.colW,
+            y: rowY[candidate.row],
+            w: d.colW,
+            h: rowH[candidate.row],
+          });
+          break;
+        }
+      }
+    } else {
+      // Build interactive slot queue [...machines, soon], up to 3 × 9 = 27 slots
+      const maxSlots = d.numCols * 3;
+      const queue: Array<{ kind: 'machine'; id: string; machine: MachineDefinition } | { kind: 'soon'; id: 'soon' }> = [
+        ...machines.map((machine) => ({ kind: 'machine' as const, id: machine.id, machine })),
+        { kind: 'soon' as const, id: 'soon' as const },
+      ].slice(0, maxSlots);
+
+      let cursor = 0;
+      for (const row of STREET_LAYOUT.rowOrder) {
+        if (cursor >= queue.length) break;
+        const chunk = queue.slice(cursor, cursor + d.numCols);
+        cursor += chunk.length;
+        const startCol = Math.floor((d.numCols - chunk.length) / 2);
+        chunk.forEach((slot, i) => {
+          const col = startCol + i;
+          if (slot.kind === 'machine') {
+            stations.push({
+              kind: 'machine',
+              id: slot.id,
+              machine: slot.machine,
+              row,
+              col,
+              slotCode: formatWallSlotCode(row, col),
+              x: d.bankX + col * d.colW,
+              y: rowY[row],
+              w: d.colW,
+              h: rowH[row],
+            });
+          } else {
+            stations.push({
+              kind: 'soon',
+              id: slot.id,
+              row,
+              col,
+              slotCode: formatWallSlotCode(row, col),
+              x: d.bankX + col * d.colW,
+              y: rowY[row],
+              w: d.colW,
+              h: rowH[row],
+            });
+          }
+        });
+      }
+    }
+
+    stations.push({
+      kind: 'bin',
+      id: 'bin',
+      x: d.bin.x,
+      y: floorY - d.bin.h,
+      w: d.bin.w,
+      h: d.bin.h,
+    });
+  }
+  return stations;
+}
+
+const DECOR_CAPSULE_PALETTE: ReadonlyArray<{ top: string; bottom: string }> = [
+  { top: '#ee7878', bottom: '#ebe7dc' },
+  { top: '#78cfb8', bottom: '#e6f0ed' },
+  { top: '#f2cf62', bottom: '#f0ece0' },
+  { top: '#7cb8eb', bottom: '#e6edf5' },
+  { top: '#b89ce8', bottom: '#ece7f2' },
+  { top: '#f0ead8', bottom: '#dcd6c8' },
+];
+
+function drawMiniStreetCapsule(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  topColor: string,
+  bottomColor: string,
+  angleRad: number,
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angleRad);
+
+  // Colored top hemisphere
+  ctx.beginPath();
+  ctx.arc(0, 0, r, Math.PI, 0, false);
+  ctx.closePath();
+  ctx.fillStyle = topColor;
+  ctx.fill();
+
+  // Light tinted/translucent bottom hemisphere
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI, false);
+  ctx.closePath();
+  ctx.fillStyle = bottomColor;
+  ctx.fill();
+
+  // Clean horizontal shell seam
+  ctx.strokeStyle = 'rgba(48, 56, 68, 0.55)';
+  ctx.lineWidth = 0.45;
+  ctx.beginPath();
+  ctx.moveTo(-r + 0.15, 0);
+  ctx.lineTo(r - 0.15, 0);
+  ctx.stroke();
+
+  // Soft crisp slate rim
+  ctx.strokeStyle = '#3c4454';
+  ctx.lineWidth = 0.55;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Tiny white top-left specular glint
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.beginPath();
+  ctx.arc(-r * 0.34, -r * 0.38, Math.max(0.42, r * 0.22), 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }
 
 export class StreetViewRenderer {
@@ -47,6 +385,7 @@ export class StreetViewRenderer {
   private binBounce = 0;
   private stations: StreetStation[] = [];
   private hoveredId: string | null = null;
+  private pointerPos: { x: number; y: number } | null = null;
   cameraX = 0;
   targetCameraX = 0;
 
@@ -84,6 +423,15 @@ export class StreetViewRenderer {
     this.hoveredId = id;
   }
 
+  setPointer(x: number, y: number): void {
+    this.pointerPos = { x, y };
+  }
+
+  clearHover(): void {
+    this.hoveredId = null;
+    this.pointerPos = null;
+  }
+
   update(dt: number, mobileMode: boolean): void {
     if (this.billAnim > 0) this.billAnim = Math.max(0, this.billAnim - dt);
     if (this.binBounce > 0) this.binBounce = Math.max(0, this.binBounce - dt);
@@ -106,110 +454,13 @@ export class StreetViewRenderer {
   }
 
   private layoutStations(width: number, height: number, mobile: boolean): StreetStation[] {
-    const stations: StreetStation[] = [];
-    if (mobile) {
-      const floorY = height - 80;
-      const unitW = 112;
-      const lowerH = Math.round(unitW / BANDAI_LOWER_ASPECT); // ~197
-      const originX = Math.round(width / 2 - unitW / 2 - this.cameraX);
-
-      stations.push({
-        kind: 'changer',
-        id: 'changer',
-        x: originX + 10,
-        y: floorY - 236,
-        w: 92,
-        h: 236,
-      });
-
-      MACHINES.forEach((m, idx) => {
-        stations.push({
-          kind: 'machine',
-          id: m.id,
-          machine: m,
-          x: originX + unitW * (idx + 1),
-          y: floorY - lowerH,
-          w: unitW,
-          h: lowerH,
-        });
-      });
-
-      const soonIdx = MACHINES.length + 1;
-      stations.push({
-        kind: 'soon',
-        id: 'soon',
-        x: originX + unitW * soonIdx,
-        y: floorY - lowerH,
-        w: unitW,
-        h: lowerH,
-      });
-
-      stations.push({
-        kind: 'bin',
-        id: 'bin',
-        x: originX + unitW * (soonIdx + 1) + 13,
-        y: floorY - 212,
-        w: 86,
-        h: 212,
-      });
-    } else {
-      // Desktop (640×360): align cleanly with real indoor architectural zones of shop-bg-desktop.png
-      // Showcase (0..96) & CRT aisle (494..640) remain 100% unobstructed.
-      const floorY = 298;
-      const bankX = 185;
-      const colW = 52;
-      const lowerH = Math.round(colW / BANDAI_LOWER_ASPECT); // ~91
-      const lowerY = floorY - lowerH;
-
-      stations.push({
-        kind: 'changer',
-        id: 'changer',
-        x: 136,
-        y: floorY - 118,
-        w: 44,
-        h: 118,
-      });
-
-      const numCols = 5;
-      const startCol = Math.max(0, Math.floor((numCols - MACHINES.length) / 2));
-      MACHINES.forEach((m, idx) => {
-        const col = Math.min(numCols - 1, startCol + idx);
-        stations.push({
-          kind: 'machine',
-          id: m.id,
-          machine: m,
-          x: bankX + col * colW,
-          y: lowerY,
-          w: colW,
-          h: lowerH,
-        });
-      });
-
-      const soonCol = Math.min(numCols - 1, startCol + MACHINES.length);
-      stations.push({
-        kind: 'soon',
-        id: 'soon',
-        x: bankX + soonCol * colW,
-        y: lowerY,
-        w: colW,
-        h: lowerH,
-      });
-
-      stations.push({
-        kind: 'bin',
-        id: 'bin',
-        x: 450,
-        y: floorY - 104,
-        w: 42,
-        h: 104,
-      });
-    }
+    const stations = computeStreetStations(width, height, mobile, this.cameraX, MACHINES);
     this.stations = stations;
     return stations;
   }
 
   getMobileSnapOffset(stationIndex: number): number {
-    return stationIndex * 112;
+    return getMobileSnapOffsetForCount(stationIndex, MACHINES.length);
   }
 
   hitTest(lx: number, ly: number): StreetStation | null {
@@ -234,13 +485,9 @@ export class StreetViewRenderer {
   ): void {
     const weather = WEATHERS[state.weather];
     const s = getStrings(state.locale);
-    const bgImg = getArtImage(mobile ? 'shopBgMobile' : 'shopBgDesktop');
 
-    // ── 1. Hyper-Detailed Indoor Osaka Electronics Store Backdrop ─────
-    if (bgImg) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(bgImg, 0, 0, width, height);
-    } else {
+    // ── 1. Unified Indoor Osaka Electronics Store Backdrop (shared 1:1 master) ──
+    if (!drawShopBackground(ctx, width, height, mobile)) {
       drawDitherRect(ctx, 0, 0, width, height, '#6d7382', '#393e4f', 2);
     }
 
@@ -270,7 +517,7 @@ export class StreetViewRenderer {
       shadow: '#12151c',
       bold: true,
     });
-    labels.drawText(`1992 ${s.signEraSub[state.era]}`, width / 2, signY + (mobile ? 34 : 26), {
+    labels.drawText(s.signEraSub[state.era], width / 2, signY + (mobile ? 34 : 26), {
       size: mobile ? 9.2 : 8.2,
       color: '#e0897c',
       align: 'center',
@@ -339,7 +586,9 @@ export class StreetViewRenderer {
 
     // Compute stations
     const stations = this.layoutStations(width, height, mobile);
-    const floorY = mobile ? height - 80 : 298;
+    const floorY = mobile
+      ? height - STREET_LAYOUT.mobile.floorOffsetFromBottom
+      : STREET_LAYOUT.desktop.floorY;
     const changerSt = stations.find((st) => st.kind === 'changer');
     const binSt = stations.find((st) => st.kind === 'bin');
 
@@ -359,130 +608,207 @@ export class StreetViewRenderer {
       fillPx(ctx, fx, fy, fw, fh, fgEraWash);
     };
 
-    // ── 3. Flush Zero-Gap 2-Tier Bandai Capsule Station Wall! ─────────
+    // ── 3. Flush Zero-Gap 3-Tier Bandai Capsule Station Wall! ─────────
+    const interactiveByCell = new Map<string, StreetStation>();
+    for (const st of stations) {
+      if ((st.kind === 'machine' || st.kind === 'soon') && st.row !== undefined && st.col !== undefined) {
+        interactiveByCell.set(`${st.row}:${st.col}`, st);
+      }
+    }
+
     if (!mobile) {
-      const bankX = 185;
-      const colW = 52;
-      const numCols = 5;
-      const bankW = colW * numCols;
-      const lowerH = Math.round(colW / BANDAI_LOWER_ASPECT); // 91
-      const upperH = Math.round(colW / BANDAI_UPPER_ASPECT); // 92
-      const lowerY = floorY - lowerH; // 207
-      const upperY = lowerY - upperH; // 115
+      const d = STREET_LAYOUT.desktop;
+      const bankW = d.colW * d.numCols;
+      const botY = floorY - d.botH;
+      const midY = botY - d.midH;
+      const topY = midY - d.topH;
+      const tiers: ReadonlyArray<{ row: 0 | 1 | 2; y: number; h: number; tier: BandaiTier }> = [
+        { row: 0, y: topY, h: d.topH, tier: 'top' },
+        { row: 1, y: midY, h: d.midH, tier: 'mid' },
+        { row: 2, y: botY, h: d.botH, tier: 'bot' },
+      ];
 
       // Wall ambient occlusion strips behind bank against the silver roller shutter
-      fillPx(ctx, bankX - 4, upperY + 2, 4, floorY - upperY - 2, 'rgba(18, 16, 28, 0.28)');
-      fillPx(ctx, bankX + bankW, upperY + 2, 4, floorY - upperY - 2, 'rgba(18, 16, 28, 0.28)');
-      fillPx(ctx, bankX - 2, upperY - 3, bankW + 4, 4, 'rgba(18, 16, 28, 0.24)');
+      fillPx(ctx, d.bankX - 4, topY + 2, 4, floorY - topY - 2, 'rgba(18, 16, 28, 0.28)');
+      fillPx(ctx, d.bankX + bankW, topY + 2, 4, floorY - topY - 2, 'rgba(18, 16, 28, 0.28)');
+      fillPx(ctx, d.bankX - 2, topY - 3, bankW + 4, 4, 'rgba(18, 16, 28, 0.24)');
 
-      // Individual bank contact shadow + granite floor bounce
-      drawFloorGrounding(bankX, bankW, '#efe9d8', 0.12);
+      // Bank contact shadow + granite floor bounce
+      drawFloorGrounding(d.bankX, bankW, '#efe9d8', 0.12);
 
-      const playableByCol = new Map<number, StreetStation>();
-      let soonCol = -1;
-      for (const st of stations) {
-        const col = Math.round((st.x - bankX) / colW);
-        if (st.kind === 'machine') playableByCol.set(col, st);
-        if (st.kind === 'soon') soonCol = col;
-      }
-
-      for (let col = 0; col < numCols; col += 1) {
-        const cx = bankX + col * colW;
-        // Upper tier real Bandai Capsule Station (with top roof brow + curved flared bottom skirt)
-        this.drawRealBandaiTile(
-          ctx,
-          labels,
-          cx,
-          upperY,
-          colW,
-          upperH,
-          undefined,
-          undefined,
-          col,
-          state,
-          timeSec,
-          false,
-          false,
-          false,
-          true,
-          fgEraWash,
-        );
-        // Lower tier real Bandai Capsule Station (no duplicate roof brow, seamless under upper skirt!)
-        const playable = playableByCol.get(col);
-        if (playable && playable.machine) {
-          this.drawRealBandaiTile(
-            ctx,
-            labels,
-            cx,
-            lowerY,
-            colW,
-            lowerH,
-            playable.machine,
-            sims[playable.machine.id],
-            col + numCols,
-            state,
-            timeSec,
-            this.hoveredId === playable.id,
-            true,
-            false,
-            false,
-            fgEraWash,
-          );
-        } else {
-          this.drawRealBandaiTile(
-            ctx,
-            labels,
-            cx,
-            lowerY,
-            colW,
-            lowerH,
-            undefined,
-            undefined,
-            col + numCols,
-            state,
-            timeSec,
-            col === soonCol && this.hoveredId === 'soon',
-            false,
-            col === soonCol,
-            false,
-            fgEraWash,
-          );
+      for (const t of tiers) {
+        for (let col = 0; col < d.numCols; col += 1) {
+          const cx = d.bankX + col * d.colW;
+          const slot = interactiveByCell.get(`${t.row}:${col}`);
+          const slotCode = formatWallSlotCode(t.row, col);
+          const seedIdx = col + t.row * 3;
+          if (slot?.kind === 'machine' && slot.machine) {
+            this.drawRealBandaiTile(
+              ctx,
+              labels,
+              cx,
+              t.y,
+              d.colW,
+              t.h,
+              slot.machine,
+              sims[slot.machine.id],
+              seedIdx,
+              state,
+              timeSec,
+              this.hoveredId === slot.id,
+              true,
+              false,
+              t.tier,
+              false,
+              fgEraWash,
+              slotCode,
+            );
+          } else if (slot?.kind === 'soon') {
+            this.drawRealBandaiTile(
+              ctx,
+              labels,
+              cx,
+              t.y,
+              d.colW,
+              t.h,
+              undefined,
+              undefined,
+              seedIdx,
+              state,
+              timeSec,
+              this.hoveredId === 'soon',
+              false,
+              true,
+              t.tier,
+              false,
+              fgEraWash,
+              slotCode,
+            );
+          } else {
+            this.drawRealBandaiTile(
+              ctx,
+              labels,
+              cx,
+              t.y,
+              d.colW,
+              t.h,
+              undefined,
+              undefined,
+              seedIdx,
+              state,
+              timeSec,
+              false,
+              false,
+              false,
+              t.tier,
+              false,
+              fgEraWash,
+              slotCode,
+            );
+          }
         }
       }
     } else {
-      const unitW = 112;
-      const lowerH = Math.round(unitW / BANDAI_LOWER_ASPECT); // 197
-      const upperH = Math.round(unitW / BANDAI_UPPER_ASPECT); // 198
-      const lowerY = floorY - lowerH;
-      const upperY = lowerY - upperH;
+      const m = STREET_LAYOUT.mobile;
+      const botY = floorY - m.botH;
+      const midY = botY - m.midH;
+      const topY = midY - m.topH;
+      const originX = Math.round(width / 2 - this.cameraX);
+      const bankStartX = originX + m.bankStartWorldX;
+      const totalBankCols = MACHINES.length + 3;
+      const bankW = totalBankCols * m.unitW;
+      const tiers: ReadonlyArray<{ row: 0 | 1 | 2; y: number; h: number; tier: BandaiTier }> = [
+        { row: 0, y: topY, h: m.topH, tier: 'top' },
+        { row: 1, y: midY, h: m.midH, tier: 'mid' },
+        { row: 2, y: botY, h: m.botH, tier: 'bot' },
+      ];
 
-      const bankMachines = stations.filter((st) => st.kind === 'machine' || st.kind === 'soon');
-      if (bankMachines.length > 0) {
-        const minX = bankMachines[0].x;
-        const maxX = bankMachines[bankMachines.length - 1].x + unitW;
-        fillPx(ctx, minX - 5, upperY + 4, 5, floorY - upperY - 4, 'rgba(18, 16, 28, 0.28)');
-        fillPx(ctx, maxX, upperY + 4, 5, floorY - upperY - 4, 'rgba(18, 16, 28, 0.28)');
-        fillPx(ctx, minX - 3, upperY - 4, maxX - minX + 6, 5, 'rgba(18, 16, 28, 0.24)');
-        drawFloorGrounding(minX, maxX - minX, '#efe9d8', 0.12);
-      }
+      fillPx(ctx, bankStartX - 5, topY + 4, 5, floorY - topY - 4, 'rgba(18, 16, 28, 0.28)');
+      fillPx(ctx, bankStartX + bankW, topY + 4, 5, floorY - topY - 4, 'rgba(18, 16, 28, 0.28)');
+      fillPx(ctx, bankStartX - 3, topY - 4, bankW + 6, 5, 'rgba(18, 16, 28, 0.24)');
+      drawFloorGrounding(bankStartX, bankW, '#efe9d8', 0.12);
 
-      bankMachines.forEach((st, idx) => {
-        if (st.kind === 'machine' && st.machine) {
-          this.drawRealBandaiTile(ctx, labels, st.x, upperY, unitW, upperH, undefined, undefined, idx, state, timeSec, false, false, false, true, fgEraWash);
-          const centered = Math.abs(st.x + unitW / 2 - width / 2) < 52;
-          this.drawRealBandaiTile(ctx, labels, st.x, lowerY, unitW, lowerH, st.machine, sims[st.machine.id], idx + 2, state, timeSec, centered, true, false, false, fgEraWash);
-        } else if (st.kind === 'soon') {
-          this.drawRealBandaiTile(ctx, labels, st.x, upperY, unitW, upperH, undefined, undefined, idx, state, timeSec, false, false, false, true, fgEraWash);
-          const centered = Math.abs(st.x + unitW / 2 - width / 2) < 52;
-          this.drawRealBandaiTile(ctx, labels, st.x, lowerY, unitW, lowerH, undefined, undefined, idx + 2, state, timeSec, centered, false, true, false, fgEraWash);
+      const baseWallCol = Math.max(0, (MACHINES[0]?.wallSlot?.col ?? 1) - 1);
+      for (const t of tiers) {
+        for (let col = 0; col < totalBankCols; col += 1) {
+          const cx = bankStartX + col * m.unitW;
+          const slot = interactiveByCell.get(`${t.row}:${col}`);
+          const mappedCol = Math.max(0, Math.min(WALL_COLS - 1, baseWallCol + col));
+          const slotCode = slot?.slotCode ?? formatWallSlotCode(t.row, mappedCol);
+          const centered = Math.abs(cx + m.unitW / 2 - width / 2) < m.unitW / 2;
+          const seedIdx = col + t.row * 3;
+          if (slot?.kind === 'machine' && slot.machine) {
+            this.drawRealBandaiTile(
+              ctx,
+              labels,
+              cx,
+              t.y,
+              m.unitW,
+              t.h,
+              slot.machine,
+              sims[slot.machine.id],
+              seedIdx,
+              state,
+              timeSec,
+              centered,
+              true,
+              false,
+              t.tier,
+              true,
+              fgEraWash,
+              slotCode,
+            );
+          } else if (slot?.kind === 'soon') {
+            this.drawRealBandaiTile(
+              ctx,
+              labels,
+              cx,
+              t.y,
+              m.unitW,
+              t.h,
+              undefined,
+              undefined,
+              seedIdx,
+              state,
+              timeSec,
+              centered,
+              false,
+              true,
+              t.tier,
+              true,
+              fgEraWash,
+              slotCode,
+            );
+          } else {
+            this.drawRealBandaiTile(
+              ctx,
+              labels,
+              cx,
+              t.y,
+              m.unitW,
+              t.h,
+              undefined,
+              undefined,
+              seedIdx,
+              state,
+              timeSec,
+              false,
+              false,
+              false,
+              t.tier,
+              true,
+              fgEraWash,
+              slotCode,
+            );
+          }
         }
-      });
+      }
     }
 
     // ── 4. Harmonized 3/4 Coin Exchanger & Recycle Station ────────────
     if (changerSt) {
-      // Soft crevice shadow between changer (x+w=180) and Bandai bank (185) + individual floor contact & bounce
-      fillPx(ctx, mobile ? changerSt.x + changerSt.w - 2 : 179, changerSt.y + 3, 6, floorY - changerSt.y - 3, 'rgba(24, 22, 34, 0.30)');
+      // Soft crevice shadow between changer (x+w=184) and Bandai bank (189) + individual floor contact & bounce
+      fillPx(ctx, mobile ? changerSt.x + changerSt.w : STREET_LAYOUT.desktop.changer.x + STREET_LAYOUT.desktop.changer.w, changerSt.y + 3, 5, floorY - changerSt.y - 3, 'rgba(24, 22, 34, 0.30)');
       fillPx(ctx, changerSt.x + 2, changerSt.y - 2, changerSt.w - 2, 3, 'rgba(18, 14, 28, 0.16)');
       drawFloorGrounding(changerSt.x, changerSt.w, '#5a8a92', 0.11);
       this.drawRealChanger(ctx, labels, changerSt, state, timeSec, this.hoveredId === changerSt.id, mobile, applyFgWash);
@@ -506,8 +832,8 @@ export class StreetViewRenderer {
 
     // Data-driven granite floor bounce reflections (supports dual neon bounce in dusk_neon / rain_night!)
     if (weather.puddleAlpha > 0) {
-      const gx = mobile ? 20 : 185;
-      const gw = mobile ? width - 40 : 260;
+      const gx = mobile ? 20 : STREET_LAYOUT.desktop.bankX;
+      const gw = mobile ? width - 40 : STREET_LAYOUT.desktop.colW * STREET_LAYOUT.desktop.numCols;
       ctx.globalAlpha = weather.puddleAlpha * 0.22;
       if (weather.floorGlowSecondary) {
         const half = Math.round(gw / 2);
@@ -527,29 +853,39 @@ export class StreetViewRenderer {
     // Soft edge atmosphere vignette for sunset / twilight / rainy night / midnight moods
     if (weather.vignetteAlpha > 0) {
       ctx.save();
-      const topGrad = ctx.createLinearGradient(0, 0, 0, Math.round(height * 0.34));
+      const topH = Math.round(height * 0.22);
+      const topGrad = ctx.createLinearGradient(0, 0, 0, topH);
       topGrad.addColorStop(0, `rgba(8, 10, 26, ${weather.vignetteAlpha})`);
       topGrad.addColorStop(1, 'rgba(8, 10, 26, 0)');
       ctx.fillStyle = topGrad;
-      ctx.fillRect(0, 0, width, Math.round(height * 0.34));
+      ctx.fillRect(0, 0, width, topH);
 
-      const leftGrad = ctx.createLinearGradient(0, 0, Math.round(width * 0.18), 0);
+      const sideW = Math.round(width * 0.12);
+      const leftGrad = ctx.createLinearGradient(0, 0, sideW, 0);
       leftGrad.addColorStop(0, `rgba(8, 10, 26, ${weather.vignetteAlpha * 0.85})`);
       leftGrad.addColorStop(1, 'rgba(8, 10, 26, 0)');
       ctx.fillStyle = leftGrad;
-      ctx.fillRect(0, 0, Math.round(width * 0.18), height);
+      ctx.fillRect(0, 0, sideW, height);
 
-      const rightGrad = ctx.createLinearGradient(width, 0, width - Math.round(width * 0.18), 0);
+      const rightGrad = ctx.createLinearGradient(width, 0, width - sideW, 0);
       rightGrad.addColorStop(0, `rgba(8, 10, 26, ${weather.vignetteAlpha * 0.85})`);
       rightGrad.addColorStop(1, 'rgba(8, 10, 26, 0)');
       ctx.fillStyle = rightGrad;
-      ctx.fillRect(width - Math.round(width * 0.18), 0, Math.round(width * 0.18), height);
+      ctx.fillRect(width - sideW, 0, sideW, height);
       ctx.restore();
     }
 
     // Floating coin burst from bill exchanger
     for (const c of this.coinBurst) {
       drawPixelCoin(ctx, c.x, c.y, 4);
+    }
+
+    // Classic 16-bit Japanese RPG cursor-following price window (desktop only)
+    if (!mobile && this.pointerPos !== null) {
+      const hovered = this.getHoveredStation();
+      if (hovered?.kind === 'machine' && hovered.machine) {
+        this.drawRetroPriceTooltip(ctx, labels, width, height, hovered.machine, state, timeSec);
+      }
     }
   }
 
@@ -568,17 +904,25 @@ export class StreetViewRenderer {
     highlighted: boolean,
     playable: boolean,
     isSoonSlot: boolean,
-    isUpperStacked: boolean,
+    tier: BandaiTier,
+    mobile: boolean,
     fgEraWash: string,
+    slotCode: string,
   ): void {
     const s = getStrings(state.locale);
-    const isMobileSize = w >= 90;
-    const chassisImg = getArtImage(
-      isUpperStacked
-        ? isMobileSize ? 'chassisUpper' : 'chassisUpperSm'
-        : isMobileSize ? 'chassisLower' : 'chassisLowerSm',
-    );
-    const a = isUpperStacked ? BANDAI_UPPER_ANCHORS : BANDAI_LOWER_ANCHORS;
+    const artKey =
+      tier === 'top'
+        ? mobile ? 'chassisUpper' : 'chassisUpperSm'
+        : tier === 'mid'
+          ? mobile ? 'chassisMid' : 'chassisMidSm'
+          : mobile ? 'chassisLower' : 'chassisLowerSm';
+    const chassisImg = getArtImage(artKey);
+    const a =
+      tier === 'top'
+        ? BANDAI_UPPER_ANCHORS
+        : tier === 'mid'
+          ? BANDAI_MID_ANCHORS
+          : BANDAI_LOWER_ANCHORS;
 
     const dome = {
       x: x + a.dome.x * w,
@@ -593,45 +937,79 @@ export class StreetViewRenderer {
       h: a.poster.h * tileH,
     };
 
-    // Inner dome chamber behind transparent chassis cutout (soft warm recessed acrylic depth)
-    drawDitherRect(ctx, dome.x, dome.y, dome.w, dome.h, '#535d6e', '#323948', 2);
-    if (machine && sim) {
-      const itemMap = new Map(machine.items.map((it) => [it.id, it]));
-      for (const c of sim.capsules.slice(0, isMobileSize ? 22 : 14)) {
-        const item = itemMap.get(c.itemId);
-        if (!item) continue;
-        const cx = dome.x + dome.w / 2 + c.x * (dome.w * 0.42);
-        const cy = dome.y + dome.h * 0.72 + c.y * (dome.h * 0.25);
-        drawPixelCapsule(ctx, cx, cy, isMobileSize ? 6 : 3.2, item.shell, c.angle, timeSec);
-      }
-      const pImg = getPosterImage(machine.posterUrl);
-      if (pImg) {
-        ctx.drawImage(pImg, Math.round(posterRect.x), Math.round(posterRect.y), Math.round(posterRect.w), Math.round(posterRect.h));
-      } else {
-        fillPx(ctx, posterRect.x, posterRect.y, posterRect.w, posterRect.h, machine.theme.dpBgTop);
-      }
-    } else if (isSoonSlot) {
-      fillPx(ctx, posterRect.x, posterRect.y, posterRect.w, posterRect.h, '#ede8da');
-      labels.drawText(s.canvasSoon, posterRect.x + posterRect.w / 2, posterRect.y + posterRect.h / 2, {
-        size: isMobileSize ? 11 : 6.6,
-        color: '#a83645',
-        align: 'center',
-        baseline: 'middle',
-        bold: true,
-      });
-    } else {
-      const decorImg = getArtImage(getDecorPosterKey(seedIdx));
-      if (decorImg) {
-        ctx.drawImage(decorImg, Math.round(posterRect.x), Math.round(posterRect.y), Math.round(posterRect.w), Math.round(posterRect.h));
-      }
-    }
-
-    // Curved translucent clear-acrylic dome glass sheen over poster & capsules
+    // Inner dome chamber behind transparent chassis cutout (clipped so nothing bleeds outside frame)
     ctx.save();
     ctx.beginPath();
     ctx.rect(dome.x, dome.y, dome.w, dome.h);
     ctx.clip();
-    fillPx(ctx, dome.x, dome.y, dome.w, Math.max(4, dome.h * 0.16), 'rgba(244, 242, 234, 0.14)');
+
+    drawDitherRect(ctx, dome.x, dome.y, dome.w, dome.h, '#647084', '#414a5c', 2);
+    if (machine && sim) {
+      const itemMap = new Map(machine.items.map((it) => [it.id, it]));
+      if (mobile) {
+        const capBaseY = dome.y + dome.h * 0.73;
+        const capSpanY = dome.h * 0.22;
+        for (const c of sim.capsules.slice(0, 16)) {
+          const item = itemMap.get(c.itemId);
+          if (!item) continue;
+          const cx = dome.x + dome.w / 2 + c.x * (dome.w * 0.42);
+          const cy = capBaseY + c.y * capSpanY;
+          drawPixelCapsule(ctx, cx, cy, 4.2, item.shell, c.angle, timeSec);
+        }
+      } else {
+        const capBaseY = dome.y + dome.h * 0.76;
+        const capSpanY = dome.h * 0.17;
+        for (const c of sim.capsules.slice(0, 12)) {
+          const item = itemMap.get(c.itemId);
+          if (!item) continue;
+          const cx = dome.x + dome.w / 2 + c.x * (dome.w * 0.41);
+          const cy = capBaseY + c.y * capSpanY;
+          drawMiniStreetCapsule(ctx, cx, cy, 2.0, item.shell.topColor, item.shell.bottomColor, c.angle);
+        }
+      }
+      const pImg = getPosterImage(machine.posterUrl);
+      if (pImg) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(pImg, posterRect.x, posterRect.y, posterRect.w, posterRect.h);
+        ctx.imageSmoothingEnabled = false;
+      } else {
+        fillPx(ctx, posterRect.x, posterRect.y, posterRect.w, posterRect.h, machine.theme.dpBgTop);
+      }
+    } else if (isSoonSlot) {
+      fillPx(ctx, posterRect.x, posterRect.y, posterRect.w, posterRect.h, '#f4f0e4');
+      labels.drawText(s.canvasSoon, posterRect.x + posterRect.w / 2, posterRect.y + posterRect.h / 2, {
+        size: mobile ? 8.5 : 4.8,
+        color: '#a83645',
+        align: 'center',
+        baseline: 'middle',
+        bold: true,
+        maxWidth: mobile ? posterRect.w - 4 : posterRect.w - 2,
+      });
+    } else {
+      // Packed deterministic miniature capsules in lower dome strip so all 24 decorative units look full & lively
+      const capCount = 6;
+      const capR = mobile ? 4.0 : 1.9;
+      const padX = mobile ? 6 : 2.8;
+      const spanX = dome.w - padX * 2;
+      for (let k = 0; k < capCount; k += 1) {
+        const pal = DECOR_CAPSULE_PALETTE[(seedIdx * 3 + k) % DECOR_CAPSULE_PALETTE.length];
+        const cx = dome.x + padX + (k + 0.5) * (spanX / capCount);
+        const cy = dome.y + dome.h * 0.80 + (k % 2 === 0 ? -0.9 : 0.9) * (mobile ? 2.2 : 1);
+        const ang = (((seedIdx * 7 + k * 5) % 9) - 4) * 0.22;
+        drawMiniStreetCapsule(ctx, cx, cy, capR, pal.top, pal.bottom, ang);
+      }
+      const decorImg = getArtImage(getDecorPosterKey(seedIdx));
+      if (decorImg) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(decorImg, posterRect.x, posterRect.y, posterRect.w, posterRect.h);
+        ctx.imageSmoothingEnabled = false;
+      }
+    }
+
+    // Curved translucent clear-acrylic dome glass sheen over poster & capsules
+    fillPx(ctx, dome.x, dome.y, dome.w, Math.max(3, dome.h * 0.16), 'rgba(244, 242, 234, 0.14)');
     ctx.fillStyle = 'rgba(255, 252, 245, 0.11)';
     ctx.beginPath();
     ctx.moveTo(dome.x + dome.w * 0.12, dome.y);
@@ -642,21 +1020,37 @@ export class StreetViewRenderer {
     ctx.fill();
     ctx.restore();
 
-    // Stamp dedicated seamless upper/lower Bandai Capsule Station sprite over the dome
+    // Stamp dedicated seamless 3-tier Bandai Capsule Station sprite over the dome
     if (chassisImg) {
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(chassisImg, x, y, w, tileH);
+      ctx.drawImage(chassisImg, Math.round(x), Math.round(y), Math.round(w), Math.round(tileH));
     }
 
     // Static warm-ivory turn-knob inside blue ring
     const kx = x + a.crank.cx * w;
     const ky = y + a.crank.cy * tileH;
-    const kh = a.crank.innerR * w - 1;
-    drawBevelBox(ctx, kx - kh, ky - (isMobileSize ? 4 : 2.2), kh * 2, isMobileSize ? 8 : 4.5, '#e4dfd1', '#f0ece0', '#aba697', '#5a5e6d');
+    const kh = a.crank.innerR * w - 0.5;
+    if (mobile) {
+      const barW = Math.max(10, Math.round(kh * 2));
+      drawBevelBox(ctx, Math.round(kx - barW / 2), Math.round(ky - 2.5), barW, 5, '#e4dfd1', '#f0ece0', '#aba697', '#5a5e6d');
+    } else {
+      const barW = Math.max(5.2, kh * 2);
+      const barH = 2.6;
+      const barX = kx - barW / 2;
+      const barY = ky - barH / 2;
+      ctx.fillStyle = '#5a6272';
+      ctx.fillRect(barX - 0.4, barY - 0.4, barW + 0.8, barH + 0.8);
+      ctx.fillStyle = '#e8e3d6';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = '#f8f6ee';
+      ctx.fillRect(barX, barY, barW, 0.85);
+      ctx.fillStyle = '#b8b1a0';
+      ctx.fillRect(barX, barY + barH - 0.75, barW, 0.75);
+    }
 
-    // Dim non-playable neighbor machines gently so #05 & #06 POP immediately!
+    // Very subtle dim veil on decorative neighbor machines so full wall stays bright & sharp
     if (!playable && !isSoonSlot) {
-      fillPx(ctx, x, y, w, tileH, 'rgba(30, 31, 46, 0.18)');
+      fillPx(ctx, x, y, w, tileH, 'rgba(24, 28, 42, 0.09)');
     }
 
     // Unified gentle time-of-day ambient wash so foreground matches room lighting
@@ -666,36 +1060,70 @@ export class StreetViewRenderer {
       const remaining = state.drums[machine.id]?.length ?? 0;
       const progress = getMachineProgress(state, machine);
 
-      // Anchor yellow price badge cleanly along the upper-to-lower interlocking lip
-      labels.drawBadge(`${machine.code} ¥${machine.priceYen}`, x + w / 2, y + 2, {
-        size: isMobileSize ? 8.5 : 5.9,
+      // Anchor compact yellow code badge cleanly along the upper interlocking lip (price shown in cursor tooltip)
+      labels.drawBadge(machine.code, x + w / 2, y + 1, {
+        size: mobile ? 7.2 : 4.5,
         color: '#2c2e38',
         bg: '#f0d864',
         border: '#2c2e38',
-        padX: 2.5,
-        padY: 0.7,
-        minWidth: isMobileSize ? 52 : 34,
+        padX: mobile ? 2.8 : 1.8,
+        padY: mobile ? 0.8 : 0.55,
+        minWidth: mobile ? 28 : 15,
+        maxWidth: mobile ? 46 : 22,
       });
 
       // Keep store view clean: show ONLY physical sold-out plate when empty (no stock numbers!)
       if (remaining === 0) {
         labels.drawBadge(s.canvasSoldOut, x + w / 2, dome.y + dome.h * 0.72, {
-          size: isMobileSize ? 8.5 : 6.0,
+          size: mobile ? 7.2 : 4.6,
           color: '#ffffff',
           bg: '#c73246',
           border: '#591622',
-          padX: 2.5,
-          padY: 0.8,
+          padX: mobile ? 2.2 : 1.4,
+          padY: mobile ? 0.8 : 0.6,
+          maxWidth: mobile ? dome.w - 4 : dome.w - 2,
         });
       }
 
       if (progress.complete) {
-        drawPixelSparkle(ctx, x + w - 7, y + 7, 3.5, '#ffd84d');
+        drawPixelSparkle(
+          ctx,
+          x + w - (mobile ? 7 : 4),
+          y + (mobile ? 7 : 5),
+          mobile ? 3.5 : 2.5,
+          '#ffd84d',
+        );
       }
+    } else if (isSoonSlot) {
+      labels.drawBadge(slotCode, x + w / 2, y + 1, {
+        size: mobile ? 6.8 : 4.2,
+        color: '#7a2c37',
+        bg: '#ede5d2',
+        border: '#5e3c3c',
+        padX: mobile ? 2.4 : 1.4,
+        padY: mobile ? 0.7 : 0.45,
+        minWidth: mobile ? 24 : 13,
+        maxWidth: mobile ? 44 : 22,
+      });
+    } else {
+      labels.drawBadge(slotCode, x + w / 2, y + 1, {
+        size: mobile ? 6.2 : 3.8,
+        color: '#d4ccb8',
+        bg: 'rgba(34, 38, 50, 0.78)',
+        border: 'rgba(20, 22, 30, 0.88)',
+        padX: mobile ? 2.0 : 1.2,
+        padY: mobile ? 0.5 : 0.35,
+        minWidth: mobile ? 20 : 11,
+        maxWidth: mobile ? 36 : 18,
+      });
     }
 
     if (highlighted) {
-      drawCornerBrackets(ctx, x + 1, y + 1, w - 2, tileH - 2, '#ffe45e', isMobileSize ? 10 : 6, 2);
+      if (mobile) {
+        drawCornerBrackets(ctx, x + 1, y + 1, w - 2, tileH - 2, '#ffe45e', 8, 2);
+      } else {
+        drawCornerBrackets(ctx, x, y, w, tileH, '#ffe45e', 5, 1);
+      }
     }
   }
 
@@ -714,8 +1142,15 @@ export class StreetViewRenderer {
     const img = getArtImage('changer');
     const fx = x + w * CHANGER_ANCHORS.frontCenterX;
     if (img) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, x, y, w, h);
+      if (mobile) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, x, y, w, h);
+      } else {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, x, y, w, h);
+        ctx.imageSmoothingEnabled = false;
+      }
     } else {
       drawBevelBox(ctx, x, y, w, h, '#2c6878', '#5e9aa6', '#1b404b');
     }
@@ -743,7 +1178,14 @@ export class StreetViewRenderer {
     const blink = Math.floor(timeSec * 3) % 2 === 0;
     const hasBills = state.bills1000 > 0;
     if (hasBills) {
-      drawPixelAscii(ctx, `¥${state.bills1000}000`, Math.round(fx), Math.round(y + h * CHANGER_ANCHORS.ledY), blink ? '#6dff9b' : '#2fb85e', 1, 'center');
+      labels.drawText(`¥${state.bills1000}000`, fx, y + h * CHANGER_ANCHORS.ledY + 1.5, {
+        size: mobile ? 8.0 : 5.0,
+        color: blink ? '#6dff9b' : '#2fb85e',
+        align: 'center',
+        baseline: 'middle',
+        bold: true,
+        maxWidth: w * 0.44,
+      });
     } else {
       labels.drawText(s.canvasNoBills, fx, y + h * CHANGER_ANCHORS.ledY + 1, {
         size: mobile ? 7.8 : 5.2,
@@ -778,11 +1220,11 @@ export class StreetViewRenderer {
     const { x, w, h } = st;
     const y = st.y + bounceY;
     const s = getStrings(state.locale);
-    const img = getArtImage('recycleBin');
+    const img = getArtImage(mobile ? 'recycleBin' : 'recycleBinSm');
     const fx = x + w * BIN_ANCHORS.frontCenterX;
     if (img) {
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, x, y, w, h);
+      ctx.drawImage(img, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     } else {
       drawBevelBox(ctx, x, y, w, h, '#e8e4dc', '#ffffff', '#b5afa2');
     }
@@ -801,6 +1243,84 @@ export class StreetViewRenderer {
 
     if (hovered) {
       drawCornerBrackets(ctx, x - 2, y - 2, w + 4, h + 4, '#7cf7a3', 6, 2);
+    }
+  }
+
+  private drawRetroPriceTooltip(
+    ctx: CanvasRenderingContext2D,
+    labels: LabelLayer,
+    width: number,
+    height: number,
+    machine: MachineDefinition,
+    state: GameState,
+    timeSec: number,
+  ): void {
+    if (!this.pointerPos) return;
+    const s = getStrings(state.locale);
+    const title = pickLocaleText(machine.title, state.locale);
+    const remaining = state.drums[machine.id]?.length ?? 0;
+
+    // Classic SFC / PS1 double-framed cobalt-navy command window
+    const bw = 94;
+    const bh = 30;
+    const { x: bx, y: by } = computeTooltipBox(this.pointerPos.x, this.pointerPos.y, bw, bh, width, height);
+
+    // Hard offset drop shadow
+    fillPx(ctx, bx + 2, by + 2, bw, bh, 'rgba(8, 10, 18, 0.72)');
+    // Outer dark ink outline -> crisp ivory border -> inner dark groove
+    fillPx(ctx, bx, by, bw, bh, '#0f121c');
+    fillPx(ctx, bx + 1, by + 1, bw - 2, bh - 2, '#f2ead6');
+    fillPx(ctx, bx + 2, by + 2, bw - 4, bh - 4, '#162038');
+    // Cobalt-navy dithered command interior
+    drawDitherRect(ctx, bx + 3, by + 3, bw - 6, bh - 6, '#233663', '#141e3b', 1);
+    // Warm gold inner corner tick accents
+    fillPx(ctx, bx + 3, by + 3, 1, 1, '#e8c55a');
+    fillPx(ctx, bx + bw - 4, by + 3, 1, 1, '#e8c55a');
+    fillPx(ctx, bx + 3, by + bh - 4, 1, 1, '#e8c55a');
+    fillPx(ctx, bx + bw - 4, by + bh - 4, 1, 1, '#e8c55a');
+
+    // Row 1: blinking 3×5 ▶ cursor + machine code + coin icon + bold ¥ price
+    const cursorPulse = Math.floor(timeSec * 4) % 2 === 0 ? '#ffe36e' : '#fff6c2';
+    fillPx(ctx, bx + 6, by + 7, 1, 5, cursorPulse);
+    fillPx(ctx, bx + 7, by + 8, 1, 3, cursorPulse);
+    fillPx(ctx, bx + 8, by + 9, 1, 1, cursorPulse);
+
+    labels.drawText(machine.code, bx + 12, by + 9.5, {
+      size: 6.8,
+      color: '#ffe36e',
+      baseline: 'middle',
+      bold: true,
+      shadow: '#0c1224',
+    });
+
+    drawPixelCoin(ctx, bx + bw - 36, by + 9.5, 3);
+    labels.drawText(`¥${machine.priceYen}`, bx + bw - 6, by + 9.5, {
+      size: 7.8,
+      color: '#fff8dc',
+      align: 'right',
+      baseline: 'middle',
+      bold: true,
+      shadow: '#0c1224',
+    });
+
+    // Horizontal divider rule
+    fillPx(ctx, bx + 4, by + 16, bw - 8, 1, '#4c659c');
+
+    // Row 2: machine title (+ sold-out tag if empty)
+    labels.drawText(title, bx + 6, by + 22.5, {
+      size: 5.4,
+      color: '#dce6ff',
+      baseline: 'middle',
+      maxWidth: remaining === 0 ? bw - 32 : bw - 12,
+    });
+    if (remaining === 0) {
+      labels.drawText(s.canvasSoldOut, bx + bw - 6, by + 22.5, {
+        size: 5.2,
+        color: '#ff8090',
+        align: 'right',
+        baseline: 'middle',
+        bold: true,
+      });
     }
   }
 }

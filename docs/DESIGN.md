@@ -13,7 +13,7 @@
 
 GACHA NAMBA 82-99 distills the joy of standing in an Osaka Nipponbashi Den Den Town alley into **3 immediate views**:
 
-1. **Den Den Town Alley (`streetView.ts`):** `両替機` coin exchanger, live-physics machines (`#05`, `#06`, scaling dynamically as new machines are registered), a nostalgic `調整中` expansion slot, and an empty-capsule recycle bin.
+1. **Den Den Town Alley (`streetView.ts`):** `両替機` coin exchanger, a 3×9 numbered Bandai Station wall (`A1`–`C9`, 27 slots including reserved) with live-physics machines (`B4`, `B5`, `B6`), a nostalgic `B7` `調整中` expansion slot, and an empty-capsule recycle bin.
 2. **Machine Close-Up (`machineView.ts`):** Full tactile pull sequence — insert coin → 360° damped ratchet crank (with visible agitator churn & rare micro-jam) → push flap → crack open → tiered arcade jackpot reveal + instant duplicate cashback (`重覆即換金 / ダブり買取`).
 3. **Collection & Settings Overlay (`collectionOverlay.ts`):** Folded paper Mini-Booklet (`ミニブック`), 12-slot customizable Display Shelf, era/weather/CRT selectors, audio toggles, `FREE PLAY`, and SRAM JSON import/export.
 
@@ -48,7 +48,7 @@ State is stored under `localStorage["gacha_namba_save_v1"]` with an in-memory fa
 
 《GACHA NAMBA 82-99》将大阪日本桥电器街扭蛋店的真实仪式感收敛为 **3 个直观界面**：
 
-1. **难波电器街街角（`streetView.ts`）：** 包含 `両替機` 换币机、实时物理蛋仓机台（当前 `#05` / `#06`，随注册表自动扩展）、`調整中` 扩展占位机台与空蛋壳回收箱。
+1. **难波电器街街角（`streetView.ts`）：** 包含 `両替機` 换币机、统一编号的 3×9 机台墙（`A1`–`C9`，共 27 位含预留位）、实时物理蛋仓机台（当前 `B4` / `B5` / `B6`）、`B7` `調整中` 扩展占位机台与空蛋壳回收箱。
 2. **机台特写操作（`machineView.ts`）：** 完整还原 投币 → 360° 阻尼棘轮旋钮（含蛋堆搅动与罕见轻拍解卡）→ 推开挡板 → 掰开蛋壳 → 分级街机爆奖演出 + 结算卡一键**重复即换金**。
 3. **收藏与设置弹层（`collectionOverlay.ts`）：** 折叠蛋纸图鉴（`ミニブック`）、12 格自定义展示棚、年代/天气/CRT/音频切换、`FREE PLAY` 与 SRAM JSON 存档导入导出。
 

@@ -70,7 +70,7 @@ class GachaNambaApp {
   private coinsInsertedYen = 0;
   private activeItem: CapsuleItemDefinition | null = null;
   private lastPullMeta: { isNew: boolean; ownedAfter: number; ownedBefore: number; completedSeries: boolean } | null = null;
-  private mobileStationIndex = 1; // focus #05 initially on mobile!
+  private mobileStationIndex = 1; // focus first machine (B4) initially on mobile!
   private holdTurning = false;
   private keyTurning = false;
   private swipeStartX: number | null = null;
@@ -81,6 +81,7 @@ class GachaNambaApp {
   private toastTimer: number | null = null;
   private logicalW = 640;
   private logicalH = 360;
+  private backingScale = 1;
   private isMobile = false;
   private lastFrameMs = 0;
   private timeSec = 0;
@@ -204,11 +205,15 @@ class GachaNambaApp {
     this.isMobile = window.innerWidth <= 720 || availH > availW * 1.1;
     this.logicalW = this.isMobile ? 360 : 640;
     this.logicalH = this.isMobile ? 640 : 360;
+    this.backingScale = this.isMobile ? 1 : 2;
 
-    if (this.canvas.width !== this.logicalW || this.canvas.height !== this.logicalH) {
-      this.canvas.width = this.logicalW;
-      this.canvas.height = this.logicalH;
+    const bufW = this.logicalW * this.backingScale;
+    const bufH = this.logicalH * this.backingScale;
+    if (this.canvas.width !== bufW || this.canvas.height !== bufH) {
+      this.canvas.width = bufW;
+      this.canvas.height = bufH;
     }
+    this.canvas.classList.toggle('is-hires', this.backingScale > 1);
 
     const scale = Math.min(availW / this.logicalW, availH / this.logicalH);
     const dispW = Math.floor(this.logicalW * scale);
@@ -269,6 +274,7 @@ class GachaNambaApp {
           const hit = this.streetRenderer.hitTest(pt.x, pt.y);
           const nextHover = hit ? hit.id : null;
           const prevHover = this.streetRenderer.getHoveredStation()?.id ?? null;
+          this.streetRenderer.setPointer(pt.x, pt.y);
           this.streetRenderer.setHover(nextHover);
           if (nextHover !== prevHover) {
             this.renderDock();
@@ -277,6 +283,14 @@ class GachaNambaApp {
       } else if (this.crankDragging) {
         const cc = this.machineRenderer.hitAreas.crankCenter;
         this.crank.movePointerDrag(pt.x - cc.x, pt.y - cc.y, this.crankCallbacks());
+      }
+    });
+
+    this.canvas.addEventListener('pointerleave', () => {
+      if (this.scene === 'street' && !this.isMobile) {
+        const hadHover = this.streetRenderer.getHoveredStation() !== null;
+        this.streetRenderer.clearHover();
+        if (hadHover) this.renderDock();
       }
     });
 
@@ -445,7 +459,9 @@ class GachaNambaApp {
     }
     if (id === 'soon') {
       this.audio.playUiTick();
-      this.showToast(s.comingSoonTitle);
+      const soonStation = this.streetRenderer.getStationById('soon');
+      const prefix = soonStation?.slotCode ? `${soonStation.slotCode} · ` : '';
+      this.showToast(`${prefix}${s.comingSoonTitle}`);
       return;
     }
     if (id === 'bin') {
@@ -462,6 +478,7 @@ class GachaNambaApp {
   }
 
   private enterMachine(machineId: string): void {
+    this.streetRenderer.clearHover();
     this.activeMachineId = machineId;
     this.scene = 'machine';
     this.coinsInsertedYen = 0;
@@ -764,7 +781,7 @@ class GachaNambaApp {
     const s = getStrings(this.state.locale);
     const sample1 = MACHINES[0]?.items[0];
     const sample2 = MACHINES[1]?.items[0];
-    const sample3 = MACHINES[0]?.items[6];
+    const sample3 = MACHINES[2]?.items[0] ?? MACHINES[0]?.items[6];
     this.attractEl.hidden = !this.attractVisible;
     this.attractEl.innerHTML = `
       <div class="attract-card">
@@ -836,6 +853,7 @@ class GachaNambaApp {
     colBtn.className = `px-btn hud-booklet-btn ${this.modal === 'booklet' || this.modal === 'shelf' ? 'active' : ''}`;
     colBtn.textContent = s.tabBooklet;
     colBtn.onclick = () => {
+      this.streetRenderer.clearHover();
       this.audio.playUiTick();
       this.overlay.selectedMachineId = this.activeMachineId;
       this.modal = 'booklet';
@@ -858,6 +876,7 @@ class GachaNambaApp {
     setBtn.textContent = '⚙';
     setBtn.setAttribute('aria-label', s.settings);
     setBtn.onclick = () => {
+      this.streetRenderer.clearHover();
       this.audio.playUiTick();
       this.modal = 'settings';
       this.renderUI();
@@ -908,7 +927,7 @@ class GachaNambaApp {
         } else if (hoverSt?.kind === 'bin') {
           shopHint.textContent = s.emptyBinLabel;
         } else if (hoverSt?.kind === 'soon') {
-          shopHint.textContent = s.stationSoon;
+          shopHint.textContent = `${hoverSt.slotCode ? `${hoverSt.slotCode} · ` : ''}${s.stationSoon}`;
         } else {
           shopHint.className = 'dock-shop-status is-empty';
           shopHint.textContent = '\u00A0';
@@ -1312,7 +1331,8 @@ class GachaNambaApp {
     }
     this.shakeImpulse = 0;
 
-    // Update renderers & draw frame (chunky pixels + crisp Hi-DPI CJK/JP labels under CRT)
+    // Update renderers & draw frame (2x desktop backing for razor-sharp distant machines!)
+    this.ctx.setTransform(this.backingScale, 0, 0, this.backingScale, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
     this.labels.clear();
     if (this.scene === 'street') {

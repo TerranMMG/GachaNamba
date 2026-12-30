@@ -231,3 +231,57 @@ test('legacy era saves migrate cleanly to 1992 and all 6 time-of-day presets rou
   assert.ok(safeLoaded);
   assert.equal(safeLoaded.weather, base.weather);
 });
+
+test('fresh saves default to crisp raw mode and all 3 CRT modes roundtrip cleanly', () => {
+  const base = createInitialState('zh-TW', MACHINES, () => 0.5);
+  assert.equal(base.crtMode, 'raw');
+
+  for (const mode of ['raw', 'trinitron', 'astro'] as const) {
+    const loaded = deserializeState(serializeState({ ...base, crtMode: mode }), 'ja', MACHINES);
+    assert.ok(loaded);
+    assert.equal(loaded.crtMode, mode);
+  }
+});
+
+test('B6 UmiusiGT random-stock drum spawns 30 capsules, dispenses to 0, refills randomly, and migrates older saves', () => {
+  const b6 = MACHINES.find((m) => m.id === 'umiusi-gt')!;
+  assert.ok(b6, 'expected umiusi-gt machine');
+  const initialState = createInitialState('zh-TW', MACHINES, () => 0.42);
+  assert.equal(initialState.drums[b6.id].length, 30);
+
+  const sim = createDrumSimulation(b6, initialState.drums[b6.id]);
+  assert.equal(sim.capsules.length, 30);
+
+  for (let i = 0; i < 40; i += 1) {
+    stepDrumSimulation(sim, 1 / 60, { paddleAngleRad: i * 0.12, paddleSpeed: 2.0 });
+  }
+  for (const c of sim.capsules) {
+    assert.ok(c.x >= -1 && c.x <= 1, `x out of bounds: ${c.x}`);
+    assert.ok(c.y >= -1.1 && c.y <= 1.05, `y out of bounds: ${c.y}`);
+  }
+
+  let pulled = 0;
+  while (sim.capsules.length > 0) {
+    const cap = dispenseBottomCapsule(sim);
+    assert.ok(cap);
+    pulled += 1;
+  }
+  assert.equal(pulled, 30);
+  assert.equal(dispenseBottomCapsule(sim), null);
+
+  const freshIds = startWaterfallRefill(sim, b6, () => 0.99);
+  assert.equal(freshIds.length, 30);
+  assert.ok(freshIds.every((id) => id === 'umiusi_chairman'));
+  for (let i = 0; i < 160; i += 1) {
+    stepDrumSimulation(sim, 1 / 60);
+  }
+  assert.equal(sim.capsules.length, 30);
+  assert.equal(sim.pendingRefillIds.length, 0);
+
+  // Older save missing drums['umiusi-gt'] migrates gracefully with a 30-capsule random drum
+  const legacyRaw = JSON.parse(serializeState(initialState));
+  delete legacyRaw.drums[b6.id];
+  const migrated = deserializeState(JSON.stringify(legacyRaw), 'zh-TW', MACHINES);
+  assert.ok(migrated);
+  assert.equal(migrated.drums[b6.id].length, 30);
+});
