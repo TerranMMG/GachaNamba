@@ -32,11 +32,13 @@ Copy `src/content/machines/m05-skeleton-tech.ts` to a new file such as `src/cont
 import { m01RubberWrestler } from './m01-rubber-wrestler.ts';
 import { m05SkeletonTech } from './m05-skeleton-tech.ts';
 import { m06NambaKissaten } from './m06-namba-kissaten.ts';
+import { umiusiGtMachine } from './umiusi-gt.ts';
 
 export const MACHINES: MachineDefinition[] = [
   m01RubberWrestler,
   m05SkeletonTech,
   m06NambaKissaten,
+  umiusiGtMachine,
 ];
 ```
 
@@ -89,11 +91,13 @@ npm run typecheck && npm test && npm run build
 import { m01RubberWrestler } from './m01-rubber-wrestler.ts';
 import { m05SkeletonTech } from './m05-skeleton-tech.ts';
 import { m06NambaKissaten } from './m06-namba-kissaten.ts';
+import { umiusiGtMachine } from './umiusi-gt.ts';
 
 export const MACHINES: MachineDefinition[] = [
   m01RubberWrestler,
   m05SkeletonTech,
   m06NambaKissaten,
+  umiusiGtMachine,
 ];
 ```
 

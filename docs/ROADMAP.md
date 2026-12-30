@@ -9,10 +9,10 @@
 
 ## English
 
-- **v0.1 (Current — Phase 1–3 Initial Playable):**
-  - Dual-viewport pixel engine (`480×270` desktop / `270×480` mobile), 3-era × 3-weather × 3-CRT visuals, real-time Web Audio synthesizer.
-  - Extensible 3×9 numbered wall (`A1`–`C9`, 27 slots including reserved) with active lineup `B4` Skeleton Tech Gadgets, `B5` Namba Kissaten & Street Food (24 fixed capsules/drum each), and `B6` UmiusiGT Marine Squad (10 toys: 8 regular allies + 2 secret villains, 30 capsules/drum pure-random with zero pity/averaging), plus `B7` `調整中` expansion slot.
-  - Real 2D capsule physics, 360° ratchet crank, rare coin-reject & micro-jam details, instant duplicate cashback, waterfall refills, Mini-Booklet, 12-slot Display Shelf, and JSON save export/import.
+- **v0.1 (Current — Playable Release):**
+  - Dual-viewport engine (`640×360` at `2×` desktop / `360×640` mobile) from the unified `1280×720` `shop-bg.png`, synchronized Hi-DPI `LabelLayer` beneath `.crt-overlay`, 1992 Golden Den Den Town hall with **6 time-of-day moods & 3 screen modes** (`raw` default / `trinitron` / `astro`), and pure Web Audio synthesizer (17 foley SFX + 3 original 16-bar Lo-fi BGM tracks + gentle 60Hz hum / vinyl / rain ambience).
+  - Extensible 3×9 numbered wall (`A1`–`C9`, 27 slots including reserved) with active lineup `B4` Skeleton Tech Gadgets, `B5` Namba Kissaten & Street Food (24 fixed capsules/drum each), and `B6` UmiusiGT Marine Squad (10 toys: 8 regular `N` allies + 2 `SECRET` villains, 30 capsules/drum pure-random with zero pity/averaging), plus `B7` `調整中` expansion slot.
+  - Sleep-settled 2D capsule physics, 360° ratchet crank with rare micro-jam tap, working `返却` coin-return lever & auto-refund, 3-stage drop-and-bounce animation, spoiler-free `pendingCapsules` chute, `+¥1000` allowance top-up, instant duplicate cashback (`重複換金 / ダブり買取`), waterfall refills, Mini-Booklet, 12-slot Display Shelf, and JSON save export/import/reset.
 - **v0.2 (Planned Content Pack):**
   - Add `#01` Showa Rubber Wrestlers (`1984 / ¥100`), `#02` SD Armor Mecha (`1988 / ¥100`), `#03` 1/12 Namba Arcade Cabinets (`1991 / ¥200`), and `#04` Retro Kaiju Sofubi (`1993 / ¥200`) once concepts are finalized.
 - **v0.3 (Polish & Extras):**
@@ -29,11 +29,11 @@
 
 ## 中文
 
-- **v0.1（当前版本 — Phase 1–3 完整初版）：**
-  - PC（`480×270`）与手机（`270×480`）双布局像素引擎、三时代 × 三天气 × 三档 CRT 视觉切换、纯 Web Audio 实时合成音频。
-  - 统一编号 3×9 机台墙（`A1`–`C9`，共 27 位含预留位），当前上线 `B4 電脳スケルトン小物`、`B5 難波純喫茶＆屋台マスコット`（各 7 款、每仓 24 颗固定配比）以及 `B6 UMIUSI GT マスコット`（10 款：8 友方普通款 + 2 反派隐藏款、每仓 30 颗无保底无平均纯随机封入），`B7` 为 `調整中` 预留扩充位。
-  - 真 2D 物理蛋仓、360° 阻尼棘轮旋钮、偶发退币与轻拍解卡、重复即换金、瀑布补货、折叠蛋纸图鉴、12 格展示棚与 JSON 存档导入导出。
+- **v0.1（当前版本 — 线上可玩版）：**
+  - PC（逻辑 `640×360`、`2×` 原生缓冲）与手机（`360×640`）双视口引擎，共用统一 `1280×720` `shop-bg.png` 母图，配合位于 `.crt-overlay` 下的同步 Hi-DPI `LabelLayer`；固定 **1992 黃金** 电器街室内氛围，提供 **6 档时段光影 × 3 档画面模式**（`raw` 默认 / `trinitron` / `astro`）及纯 Web Audio 实时合成音频（17 种拟音 + 3 首原创 16 小节 Lo-fi BGM + 60Hz 底噪 / 黑胶 / 雨声）。
+  - 统一编号 3×9 机台墙（`A1`–`C9`，共 27 位含预留位），当前上线 `B4 電脳スケルトン小物`、`B5 難波純喫茶＆屋台マスコット`（各 7 款、每仓 24 颗固定配比）以及 `B6 UMIUSI GT マスコット`（10 款：8 友方普通款 `N` + 2 反派隐藏款 `SECRET`、每仓 30 颗无保底无平均纯随机封入），`B7` 为 `調整中` 预留扩充位。
+  - 带休眠态的 2D 物理蛋仓、360° 阻尼棘轮旋钮与偶发轻拍解卡、可用 `返却` 退币杆与离店自动退币、三段式滚落弹跳动画、防剧透 `pendingCapsules` 取出口、`零用錢 +¥1000` 补充、重复换金（`重複換金 / ダブり買取`）、瀑布补货、折叠蛋纸图鉴、12 格展示柜与 JSON 存档导入导出/重置。
 - **v0.2（后续内容扩充）：**
   - 待主题定稿后陆续补齐 `#01` 昭和橡胶摔角手、`#02` SD 拼装机甲、`#03` 1/12 难波微缩街机框体、`#04` 复古软胶怪兽。
 - **v0.3（打磨与彩蛋）：**
-  - 展示棚 PNG 截图导出、外部像素 PNG 图包扩充与简易音乐盒试听模式。
+  - 展示柜 PNG 截图导出、外部像素 PNG 图包扩充与简易音乐盒试听模式。
