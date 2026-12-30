@@ -3,6 +3,7 @@
 <p align="center">
   <strong>English</strong> &nbsp;·&nbsp; <a href="#中文">简体中文</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="https://terranmmg.github.io/GachaNamba/">Play Online</a> &nbsp;·&nbsp;
   <a href="docs/DESIGN.md#english">Design &amp; Architecture</a> &nbsp;·&nbsp;
   <a href="docs/CONTENT_GUIDE.md#english">Content Guide</a> &nbsp;·&nbsp;
   <a href="docs/ROADMAP.md#english">Roadmap</a> &nbsp;·&nbsp;
@@ -14,6 +15,7 @@
 
 **GACHA NAMBA 82-99** is a zero-dependency, pure-frontend pixel-art Japanese gachapon simulator set in 1982–1999 Osaka Namba / Nipponbashi Den Den Town. It combines classic 80s–90s arcade visual punch, a real 2D physical capsule drum, tactile 360° ratchet crank controls, real-time Web Audio mechanical foley & era BGM, and adaptive Desktop + Mobile layouts ready for GitHub Pages.
 
+- **Play Online:** <https://terranmmg.github.io/GachaNamba/>
 - **Genre:** Retro Arcade Gachapon Simulator (Pure Dopamine, Zero Microtransactions)
 - **Initial Test Lineup:** `B4` Skeleton Tech Gadgets (`1996 / ¥200`), `B5` Namba Kissaten & Street Food (`1999 / ¥300`), and `B6` UmiusiGT Marine Squad (`1992 / ¥200`, pure-random 30-capsule drum with 8 allies + 2 secret villains, no pity/averaging) — 24 pixel-art toys across a 3×9 numbered wall (`A1`–`C9`, 27 slots including reserved)
 - **In-Game Languages:** 繁體中文 / 日本語 (1-tap toggle)
@@ -84,6 +86,7 @@ Configured via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) wi
 <p>
   <a href="#english">English</a> &nbsp;·&nbsp; <strong>简体中文</strong>
   &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="https://terranmmg.github.io/GachaNamba/">在线试玩</a> &nbsp;·&nbsp;
   <a href="docs/DESIGN.md#中文">策划与技术方案</a> &nbsp;·&nbsp;
   <a href="docs/CONTENT_GUIDE.md#中文">机台扩展指南</a> &nbsp;·&nbsp;
   <a href="docs/ROADMAP.md#中文">路线图</a> &nbsp;·&nbsp;
@@ -95,6 +98,7 @@ Configured via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) wi
 
 **《GACHA NAMBA 82-99：难波电街扭蛋模拟器》** 是一款零运行时依赖、纯前端打造的像素风日式扭蛋机模拟器，舞台设定在 1982–1999 年大阪难波·日本桥电器街（でんでんタウン）。项目融合复古街机美术、真实 2D 物理蛋仓、360° 阻尼棘轮旋钮、纯 Web Audio 实时合成音效与三时代 BGM，并针对 PC 横屏与手机竖屏做了自适应设计，可直接托管至 GitHub Pages。
 
+- **在线试玩：** <https://terranmmg.github.io/GachaNamba/>
 - **游戏类型：** 复古街机扭蛋模拟器（零内购、纯多巴胺解压体验）
 - **首发测试机台：** `B4 電脳スケルトン小物`（`1996 / ¥200`）、`B5 難波純喫茶＆屋台マスコット`（`1999 / ¥300`）与 `B6 UMIUSI GT マスコット`（`1992 / ¥200`，8 友方普通款 + 2 反派隐藏款，单仓 30 颗无保底无平均纯随机封入）——3×9 机台墙全部 27 个位置统一编号（`A1`–`C9`，含预留位）
 - **游戏内语言：** 繁體中文 / 日本語（一键实时切换）
