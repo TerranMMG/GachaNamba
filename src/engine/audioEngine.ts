@@ -8,7 +8,8 @@ export const BGM_BUS_GAIN = 0.86;
 export const AMBIENCE_LEVELS = {
   humDefault: 0.006,
   humMidnight: 0.009,
-  rainBed: 0.01,
+  rainBed: 0.058,
+  rainDrop: 0.024,
   vinylHiss: 0.0012,
   vinylPop: 0.0025,
 } as const;
@@ -31,6 +32,8 @@ export class AudioEngine {
   private humGain: GainNode | null = null;
   private rainSource: AudioBufferSourceNode | null = null;
   private rainGain: GainNode | null = null;
+  private rainLfoOsc: OscillatorNode | null = null;
+  private rainDropTimer: number | null = null;
   private vinylSource: AudioBufferSourceNode | null = null;
   private vinylGain: GainNode | null = null;
   private schedulerTimer: number | null = null;
@@ -81,14 +84,30 @@ export class AudioEngine {
     this.ensureBgmRunning();
   }
 
+  getTargetAmbienceLevels(): { hum: number; rain: number; vinyl: number } {
+    return {
+      hum: this.bgmEnabled
+        ? this.weather === 'midnight'
+          ? AMBIENCE_LEVELS.humMidnight
+          : AMBIENCE_LEVELS.humDefault
+        : 0,
+      rain:
+        (this.bgmEnabled || this.sfxEnabled) && WEATHERS[this.weather].rain
+          ? AMBIENCE_LEVELS.rainBed
+          : 0,
+      vinyl: this.bgmEnabled ? AMBIENCE_LEVELS.vinylHiss : 0,
+    };
+  }
+
   setPreferences(sfxEnabled: boolean, bgmEnabled: boolean, era: EraId, weather: WeatherId): void {
+    const sfxToggled = this.sfxEnabled !== sfxEnabled;
     const bgmToggled = this.bgmEnabled !== bgmEnabled;
     const weatherChanged = this.weather !== weather;
     this.sfxEnabled = sfxEnabled;
     this.bgmEnabled = bgmEnabled;
     this.era = era;
     this.weather = weather;
-    if (bgmToggled || weatherChanged) {
+    if (sfxToggled || bgmToggled || weatherChanged) {
       this.syncAmbience();
     }
     if (bgmToggled) {
@@ -105,14 +124,20 @@ export class AudioEngine {
 
   dispose(): void {
     this.stopBgmScheduler();
+    this.stopRainDropScheduler();
     try {
       this.humOsc?.stop();
       this.rainSource?.stop();
+      this.rainLfoOsc?.stop();
       this.vinylSource?.stop();
       void this.ctx?.close();
     } catch {
       // ignore close errors on disposed context
     }
+    this.rainLfoOsc = null;
+    this.lastHumLevel = -1;
+    this.lastRainLevel = -1;
+    this.lastVinylLevel = -1;
     this.ctx = null;
   }
 
@@ -125,7 +150,7 @@ export class AudioEngine {
 
   private buildNoiseBuffer(): void {
     if (!this.ctx) return;
-    const len = this.ctx.sampleRate * 2;
+    const len = this.ctx.sampleRate * 4;
     const buffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < len; i += 1) {
@@ -204,22 +229,32 @@ export class AudioEngine {
     this.humOsc = humOsc;
     this.humGain = humGain;
 
-    // Soft muffled indoor-window rain bed for rainy time-of-day presets
+    // Natural rain-curtain bed with slow breeze sweep for rainy time-of-day presets
     const rainSource = this.ctx.createBufferSource();
     rainSource.buffer = this.noiseBuffer;
     rainSource.loop = true;
     const rainHp = this.ctx.createBiquadFilter();
     rainHp.type = 'highpass';
-    rainHp.frequency.value = 220;
-    const rainLp = this.ctx.createBiquadFilter();
-    rainLp.type = 'lowpass';
-    rainLp.frequency.value = 950;
-    rainLp.Q.value = 0.5;
+    rainHp.frequency.value = 450;
+    rainHp.Q.value = 0.5;
+    const rainBp = this.ctx.createBiquadFilter();
+    rainBp.type = 'bandpass';
+    rainBp.frequency.value = 1600;
+    rainBp.Q.value = 0.65;
+    const rainLfoOsc = this.ctx.createOscillator();
+    rainLfoOsc.type = 'sine';
+    rainLfoOsc.frequency.value = 0.14;
+    const rainLfoGain = this.ctx.createGain();
+    rainLfoGain.gain.value = 220;
+    rainLfoOsc.connect(rainLfoGain);
+    rainLfoGain.connect(rainBp.frequency);
+    rainLfoOsc.start();
+    this.rainLfoOsc = rainLfoOsc;
     const rainGain = this.ctx.createGain();
     rainGain.gain.value = 0;
     rainSource.connect(rainHp);
-    rainHp.connect(rainLp);
-    rainLp.connect(rainGain);
+    rainHp.connect(rainBp);
+    rainBp.connect(rainGain);
     rainGain.connect(this.masterGain);
     rainSource.start();
     this.rainSource = rainSource;
@@ -248,13 +283,12 @@ export class AudioEngine {
 
   private syncAmbience(): void {
     if (!this.ctx || !this.humGain || !this.rainGain || !this.vinylGain) return;
-    const humLevel = this.bgmEnabled
-      ? this.weather === 'midnight'
-        ? AMBIENCE_LEVELS.humMidnight
-        : AMBIENCE_LEVELS.humDefault
-      : 0;
-    const rainLevel = this.bgmEnabled && WEATHERS[this.weather].rain ? AMBIENCE_LEVELS.rainBed : 0;
-    const vinylLevel = this.bgmEnabled ? AMBIENCE_LEVELS.vinylHiss : 0;
+    const { hum: humLevel, rain: rainLevel, vinyl: vinylLevel } = this.getTargetAmbienceLevels();
+    if (rainLevel > 0) {
+      this.ensureRainDropsRunning();
+    } else {
+      this.stopRainDropScheduler();
+    }
     if (
       humLevel === this.lastHumLevel &&
       rainLevel === this.lastRainLevel &&
@@ -275,6 +309,51 @@ export class AudioEngine {
       this.lastVinylLevel = vinylLevel;
       this.vinylGain.gain.setTargetAtTime(vinylLevel, now, 0.25);
     }
+  }
+
+  private ensureRainDropsRunning(): void {
+    if (typeof window === 'undefined' || !this.ctx || this.rainDropTimer !== null) return;
+    this.rainDropTimer = window.setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running' || this.lastRainLevel <= 0) return;
+      const now = this.ctx.currentTime;
+      if (Math.random() < 0.45) {
+        this.playRainDropAt(now + 0.01 + Math.random() * 0.09);
+        if (Math.random() < 0.18) {
+          this.playRainDropAt(now + 0.05 + Math.random() * 0.05);
+        }
+      }
+    }, 160);
+  }
+
+  private stopRainDropScheduler(): void {
+    if (this.rainDropTimer !== null) {
+      window.clearInterval(this.rainDropTimer);
+      this.rainDropTimer = null;
+    }
+  }
+
+  private playRainDropAt(t0: number): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const dur = 0.016 + Math.random() * 0.016;
+    const maxOffset = Math.max(0, this.noiseBuffer.duration - dur - 0.01);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1400 + Math.random() * 2000;
+    bp.Q.value = 3.2;
+
+    const gain = this.ctx.createGain();
+    const peak = AMBIENCE_LEVELS.rainDrop * (0.55 + Math.random() * 0.45);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(peak, t0 + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(t0, Math.random() * maxOffset, dur + 0.01);
   }
 
   private ensureBgmRunning(): void {

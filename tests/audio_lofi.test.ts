@@ -99,11 +99,39 @@ test('LofiPlaylist random shuffle bag visits all 3 tracks evenly and never repea
 
 test('AudioEngine keeps ambient vinyl, rain, and hum noise floors gentle beneath Lo-fi BGM', () => {
   assert.ok(AMBIENCE_LEVELS.vinylHiss > 0 && AMBIENCE_LEVELS.vinylHiss <= 0.002);
-  assert.ok(AMBIENCE_LEVELS.rainBed > 0 && AMBIENCE_LEVELS.rainBed <= 0.015);
+  assert.ok(AMBIENCE_LEVELS.rainBed >= 0.045 && AMBIENCE_LEVELS.rainBed <= 0.08);
+  assert.ok(AMBIENCE_LEVELS.rainDrop > 0 && AMBIENCE_LEVELS.rainDrop <= 0.035);
   assert.ok(AMBIENCE_LEVELS.vinylPop > 0 && AMBIENCE_LEVELS.vinylPop <= 0.004);
   assert.ok(AMBIENCE_LEVELS.humDefault > 0 && AMBIENCE_LEVELS.humDefault <= 0.01);
   assert.ok(AMBIENCE_LEVELS.humMidnight > 0 && AMBIENCE_LEVELS.humMidnight <= 0.012);
   assert.ok(BGM_BUS_GAIN >= 0.8);
+});
+
+test('AudioEngine enables rain ambience only on rainy moods when BGM or SFX is active', () => {
+  const audio = new AudioEngine();
+
+  audio.setPreferences(true, true, '1992', 'rain_night');
+  const full = audio.getTargetAmbienceLevels();
+  assert.equal(full.rain, AMBIENCE_LEVELS.rainBed);
+  assert.ok(full.hum > 0);
+  assert.ok(full.vinyl > 0);
+
+  audio.setPreferences(true, false, '1992', 'rain_night');
+  const sfxOnly = audio.getTargetAmbienceLevels();
+  assert.equal(sfxOnly.rain, AMBIENCE_LEVELS.rainBed);
+  assert.equal(sfxOnly.hum, 0);
+  assert.equal(sfxOnly.vinyl, 0);
+
+  audio.setPreferences(false, false, '1992', 'rain_night');
+  const muted = audio.getTargetAmbienceLevels();
+  assert.equal(muted.rain, 0);
+  assert.equal(muted.hum, 0);
+  assert.equal(muted.vinyl, 0);
+
+  for (const mood of ['afternoon', 'dusk_neon', 'midnight'] as const) {
+    audio.setPreferences(true, true, '1992', mood);
+    assert.equal(audio.getTargetAmbienceLevels().rain, 0, `${mood} should not play rain`);
+  }
 });
 
 test('AudioEngine safely exposes track rotation and handles headless lifecycle without window', () => {
