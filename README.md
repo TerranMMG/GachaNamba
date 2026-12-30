@@ -65,7 +65,7 @@ npm run preview    # Preview production dist/
 
 ### GitHub Pages Deployment
 
-Configured via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) with `base: './'` (compatible with `https://<user>.github.io/<repo>/` subpaths, matching `UmiusiGT`):
+Configured via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) using GitHub Actions and GitHub Pages (`base: './'`, compatible with `https://<user>.github.io/<repo>/` subpaths):
 
 1. Push this repository to GitHub (`main` branch).
 2. In **Settings → Pages → Source**, select **GitHub Actions**.
@@ -148,7 +148,7 @@ npm run preview    # 预览 dist/ 生产构建
 
 ### GitHub Pages 部署
 
-已参照 `UmiusiGT` 配置 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) 与 `base: './'`（兼容 `https://<user>.github.io/<repo>/` 子路径）：
+已配置 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)，通过 GitHub Actions 自动构建并部署至 GitHub Pages（`base: './'`，兼容 `https://<user>.github.io/<repo>/` 子路径）：
 
 1. 将仓库推送至 GitHub 的 `main` 分支；
 2. 进入仓库 **Settings → Pages → Source**，选择 **GitHub Actions**；
