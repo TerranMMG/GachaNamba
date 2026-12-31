@@ -347,6 +347,16 @@ test('B7 Tropical Fish random-stock drum spawns 30 capsules, keeps save JSON sma
   const raw = serializeState(initialState);
   assert.ok(raw.length < 8192, `expected compact save JSON, got ${raw.length} bytes`);
 
+  // Duplicate pull cannot be sold for cash when sellPriceYen === 0
+  const fish = b7.items[0];
+  assert.equal(fish.sellPriceYen, 0);
+  let dupState = completeCapsulePull(initialState, b7.id, fish.id, MACHINES).state;
+  dupState = completeCapsulePull(dupState, b7.id, fish.id, MACHINES).state;
+  assert.equal(dupState.inventory[fish.id], 2);
+  assert.equal(sellDuplicateItem(dupState, fish.id, fish.sellPriceYen), null);
+  assert.equal(dupState.coins100, initialState.coins100);
+  assert.equal(dupState.inventory[fish.id], 2);
+
   const sim = createDrumSimulation(b7, initialState.drums[b7.id]);
   assert.equal(sim.capsules.length, 30);
 
@@ -549,4 +559,71 @@ test('B4 World Owls random-stock ¥300 drum spawns 30 capsules, handles 3 coins 
   const migrated = deserializeState(JSON.stringify(legacyRaw), 'zh-TW', MACHINES);
   assert.ok(migrated);
   assert.equal(migrated.drums[b4.id].length, 30);
+});
+
+test('B8 Copper Blocks random-stock ¥100 drum blocks duplicate buyback, runs physics, refills, and migrates older saves', () => {
+  const b8 = getMachineById('b8-copper-blocks')!;
+  assert.ok(b8, 'expected b8-copper-blocks machine');
+  let state = createInitialState('zh-TW', MACHINES, () => 0.42);
+  assert.equal(state.drums[b8.id].length, 30);
+
+  // Compact save JSON (unobtained 150 variants never pollute everObtained/inventory)
+  assert.equal(Object.keys(state.everObtained).length, 0);
+  assert.equal(Object.keys(state.inventory).length, 0);
+  const raw = serializeState(state);
+  assert.ok(raw.length < 8192, `expected compact save JSON, got ${raw.length} bytes`);
+
+  // Single ¥100 coin insertion matches ¥100 price
+  const afterCoin = insertOneCoin(state);
+  assert.ok(afterCoin);
+  assert.equal(afterCoin.coins100, 4);
+  state = afterCoin;
+
+  // Duplicate pull cannot be sold for cash when sellPriceYen === 0
+  const item = b8.items[0];
+  assert.equal(item.sellPriceYen, 0);
+  state = completeCapsulePull(state, b8.id, item.id, MACHINES).state;
+  state = completeCapsulePull(state, b8.id, item.id, MACHINES).state;
+  assert.equal(state.inventory[item.id], 2);
+  const sold = sellDuplicateItem(state, item.id, item.sellPriceYen);
+  assert.equal(sold, null);
+  assert.equal(state.coins100, 4);
+  assert.equal(state.inventory[item.id], 2);
+
+  // Drum physics, dispense-to-0, and waterfall refill
+  const sim = createDrumSimulation(b8, state.drums[b8.id]);
+  assert.equal(sim.capsules.length, 30);
+
+  for (let i = 0; i < 40; i += 1) {
+    stepDrumSimulation(sim, 1 / 60, { paddleAngleRad: i * 0.12, paddleSpeed: 2.0 });
+  }
+  for (const c of sim.capsules) {
+    assert.ok(c.x >= -1 && c.x <= 1, `x out of bounds: ${c.x}`);
+    assert.ok(c.y >= -1.1 && c.y <= 1.05, `y out of bounds: ${c.y}`);
+  }
+
+  let pulled = 0;
+  while (sim.capsules.length > 0) {
+    const cap = dispenseBottomCapsule(sim);
+    assert.ok(cap);
+    pulled += 1;
+  }
+  assert.equal(pulled, 30);
+  assert.equal(dispenseBottomCapsule(sim), null);
+
+  const freshIds = startWaterfallRefill(sim, b8, () => 0.999999);
+  assert.equal(freshIds.length, 30);
+  assert.ok(freshIds.every((id) => id === 'b8_secret_ultimate_buff'));
+  for (let i = 0; i < 160; i += 1) {
+    stepDrumSimulation(sim, 1 / 60);
+  }
+  assert.equal(sim.capsules.length, 30);
+  assert.equal(sim.pendingRefillIds.length, 0);
+
+  // Older save missing drums['b8-copper-blocks'] migrates gracefully with a 30-capsule random drum
+  const legacyRaw = JSON.parse(raw);
+  delete legacyRaw.drums[b8.id];
+  const migrated = deserializeState(JSON.stringify(legacyRaw), 'zh-TW', MACHINES);
+  assert.ok(migrated);
+  assert.equal(migrated.drums[b8.id].length, 30);
 });

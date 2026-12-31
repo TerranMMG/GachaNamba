@@ -753,7 +753,7 @@ class GachaNambaApp {
   }
 
   private handleSellDuplicate(): void {
-    if (!this.activeItem) return;
+    if (!this.activeItem || this.activeItem.sellPriceYen <= 0) return;
     const after = sellDuplicateItem(this.state, this.activeItem.id, this.activeItem.sellPriceYen);
     if (!after) return;
     this.state = after;
@@ -1187,11 +1187,18 @@ class GachaNambaApp {
     actions.className = 'reveal-actions';
 
     if (meta.ownedBefore > 0) {
-      const sellBtn = document.createElement('button');
-      sellBtn.className = 'px-btn px-btn-mint';
-      sellBtn.textContent = s.sellDupBtn(Math.round(item.sellPriceYen / 100) * 100);
-      sellBtn.onclick = () => this.handleSellDuplicate();
-      actions.appendChild(sellBtn);
+      if (item.sellPriceYen > 0) {
+        const sellBtn = document.createElement('button');
+        sellBtn.className = 'px-btn px-btn-mint';
+        sellBtn.textContent = s.sellDupBtn(Math.round(item.sellPriceYen / 100) * 100);
+        sellBtn.onclick = () => this.handleSellDuplicate();
+        actions.appendChild(sellBtn);
+      } else {
+        const noBuyback = document.createElement('span');
+        noBuyback.className = 'reveal-no-buyback';
+        noBuyback.textContent = s.noBuybackTag;
+        actions.appendChild(noBuyback);
+      }
     }
 
     const againBtn = document.createElement('button');

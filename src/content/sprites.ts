@@ -1,4 +1,5 @@
 import type { ItemVisualSpec } from './machines/schema.ts';
+import { drawCopperBlockSprite } from './copperBlockSprites.ts';
 import { drawTropicalFishSprite } from './tropicalFishSprites.ts';
 
 type SpritePainter = (
@@ -1042,7 +1043,7 @@ export function getItemSpriteCanvas(visual: ItemVisualSpec): HTMLCanvasElement {
     const painter = PAINTERS[visual.spriteId];
     if (painter) {
       painter(ctx, visual.accentColor);
-    } else if (!drawTropicalFishSprite(ctx, visual.spriteId)) {
+    } else if (!drawTropicalFishSprite(ctx, visual.spriteId) && !drawCopperBlockSprite(ctx, visual.spriteId)) {
       drawFallbackToy(ctx, visual.accentColor);
     }
   }

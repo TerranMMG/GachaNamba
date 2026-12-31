@@ -71,6 +71,7 @@ export interface UiStrings {
   pullAgainBtn: string;
   keepBtn: string;
   sellDupBtn: (yen: number) => string;
+  noBuybackTag: string;
   soldToast: (yen: number) => string;
   refillBtn: (total: number) => string;
   refillingHint: string;
@@ -207,6 +208,7 @@ const ZH_TW: UiStrings = {
   pullAgainBtn: '再轉一次',
   keepBtn: '收進收藏',
   sellDupBtn: (yen) => `重複換金 +¥${yen}`,
+  noBuybackTag: '中古拒收（無法換金）',
   soldToast: (yen) => `換得 ¥${yen}。`,
   refillBtn: (total) => `店員補貨（${total}顆）`,
   refillingHint: '補貨中…',
@@ -358,6 +360,7 @@ const JA: UiStrings = {
   pullAgainBtn: 'もう一回',
   keepBtn: 'しまう',
   sellDupBtn: (yen) => `ダブり買取 +¥${yen}`,
+  noBuybackTag: 'ダブり買取不可',
   soldToast: (yen) => `¥${yen} で買い取ってもらった。`,
   refillBtn: (total) => `店員に補充を頼む（${total}個）`,
   refillingHint: '補充中…',

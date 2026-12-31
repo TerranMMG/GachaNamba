@@ -229,7 +229,7 @@ function buildTropicalFishItems(): CapsuleItemDefinition[] {
       flavor,
       stockCount: 0,
       dropWeight: 2727,
-      sellPriceYen: 100,
+      sellPriceYen: 0,
       shell: {
         topColor: base.hex,
         bottomColor: pat.hex,
@@ -258,13 +258,11 @@ function buildTropicalFishItems(): CapsuleItemDefinition[] {
 
         let rarity: CapsuleItemDefinition['rarity'];
         let dropWeight: number;
-        let sellPriceYen: number;
         let flavor: LocaleText;
 
         if (isBlack) {
           rarity = 'SECRET';
           dropWeight = 4;
-          sellPriceYen = 500;
           flavor =
             baseIdx === 15 && patIdx === 15
               ? {
@@ -278,7 +276,6 @@ function buildTropicalFishItems(): CapsuleItemDefinition[] {
         } else if (isSameColor) {
           rarity = 'SR';
           dropWeight = 19;
-          sellPriceYen = 200;
           flavor = {
             zhTW: `爆金光！結果是「${base.zhTW}底×${pat.zhTW}紋」純色魚，花紋等於白印。同一體型6種撞臉，但圖鑑算不同編號喔☆`,
             ja: `激レア演出！……なのに${base.ja}×${pat.ja}の完全単色。模様の印刷代は浮いたけど図鑑は6種別枠です☆`,
@@ -286,7 +283,6 @@ function buildTropicalFishItems(): CapsuleItemDefinition[] {
         } else {
           rarity = 'R';
           dropWeight = 14;
-          sellPriceYen = 100;
           flavor = RANDOM_FLAVOR_TEMPLATES[randomFlavorIdx % RANDOM_FLAVOR_TEMPLATES.length];
           randomFlavorIdx += 1;
         }
@@ -302,7 +298,7 @@ function buildTropicalFishItems(): CapsuleItemDefinition[] {
           flavor,
           stockCount: 0,
           dropWeight,
-          sellPriceYen,
+          sellPriceYen: 0,
           shell: {
             topColor: base.hex,
             bottomColor: pat.hex,
@@ -326,7 +322,7 @@ export const b7TropicalFish: MachineDefinition = {
   code: 'B7',
   wallSlot: { row: 1, col: 6 },
   year: 1992,
-  priceYen: 200,
+  priceYen: 100,
   chassis: 'station_99',
   stockMode: 'random',
   drumCapacity: 30,
@@ -344,8 +340,8 @@ export const b7TropicalFish: MachineDefinition = {
     ja: 'ブロック熱帯魚',
   },
   subtitle: {
-    zhTW: '全3,072種・無保底無限換色地獄（含禁忌黑魚372種）',
-    ja: '全3,072種・天井なし無限カラバリ地獄（黒魚372種含）',
+    zhTW: '全3,072種・¥100不退不換無限換色地獄（含禁忌黑魚372種）',
+    ja: '全3,072種・¥100買取不可の無限カラバリ地獄（黒魚372種含）',
   },
   makerStamp: {
     zhTW: '無限換色商會',

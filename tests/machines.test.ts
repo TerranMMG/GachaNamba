@@ -13,6 +13,12 @@ import {
   parseWallSlotCode,
   validateMachineDefinitions,
 } from '../src/content/machines/schema.ts';
+import {
+  COPPER_OXIDIZABLE_SHAPES,
+  COPPER_OX_STAGES,
+  drawCopperBlockSprite,
+  parseCopperBlockSpriteId,
+} from '../src/content/copperBlockSprites.ts';
 import { parseTropicalFishSpriteId } from '../src/content/tropicalFishSprites.ts';
 import type { MachineDefinition } from '../src/content/machines/schema.ts';
 
@@ -51,7 +57,7 @@ test('registered MACHINES pass full schema validation', () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(
     MACHINES.map((m) => m.code),
-    ['A4', 'B2', 'B3', 'B4', 'B6', 'B7', 'C4', 'C5'],
+    ['A4', 'B2', 'B3', 'B4', 'B6', 'B7', 'B8', 'C4', 'C5'],
   );
 });
 
@@ -375,7 +381,7 @@ test('B7 Tropical Fish includes all 3,072 MC variants with verified rarities, O(
   assert.equal(b7.code, 'B7');
   assert.deepEqual(b7.wallSlot, { row: 1, col: 6 });
   assert.equal(b7.year, 1992);
-  assert.equal(b7.priceYen, 200);
+  assert.equal(b7.priceYen, 100);
   assert.equal(b7.stockMode, 'random');
   assert.equal(b7.drumCapacity, 30);
   assert.equal(getMachineDrumTotal(b7), 30);
@@ -390,6 +396,7 @@ test('B7 Tropical Fish includes all 3,072 MC variants with verified rarities, O(
 
   for (const item of b7.items) {
     counts[item.rarity] += 1;
+    assert.equal(item.sellPriceYen, 0, `expected zero buyback for ${item.id}`);
     assert.ok(item.name.zhTW.length > 0);
     assert.ok(item.name.ja.length > 0);
     assert.ok(item.flavor.zhTW.length > 0);
@@ -451,6 +458,140 @@ test('B7 Tropical Fish includes all 3,072 MC variants with verified rarities, O(
   assert.ok(rHits / total >= 0.29 && rHits / total <= 0.41, `R rate out of range: ${rHits / total}`);
   assert.ok(srHits > 0, 'expected SR same-color hits across 3,600 draws');
   assert.ok(secretHits > 0, 'expected SECRET black-fish hits across 3,600 draws');
+});
+
+test('B8 Copper Blocks includes 150 MC parody variants, zero buyback, subtle wax glint diffs, and pure-random draws', () => {
+  const b8 = getMachineById('b8-copper-blocks');
+  assert.ok(b8, 'expected B8 Copper Blocks machine');
+  assert.equal(b8.code, 'B8');
+  assert.deepEqual(b8.wallSlot, { row: 1, col: 7 });
+  assert.equal(b8.year, 1992);
+  assert.equal(b8.priceYen, 100);
+  assert.equal(b8.stockMode, 'random');
+  assert.equal(b8.drumCapacity, 30);
+  assert.equal(getMachineDrumTotal(b8), 30);
+  assert.equal(getMachineTotalWeight(b8), 10000);
+  assert.equal(b8.posterUrl, './assets/art/poster-b8-copper.png');
+  assert.ok(fs.existsSync(path.resolve('public', b8.posterUrl.slice(2))), 'poster-b8-copper.png must exist');
+  assert.equal(b8.items.length, 150);
+
+  const counts = { N: 0, R: 0, SR: 0, SECRET: 0 };
+  const spriteIds = new Set<string>();
+  const itemMap = getMachineItemMap(b8);
+  assert.equal(itemMap.size, 150);
+
+  const renderPixels = (spriteId: string): Map<string, string> => {
+    const pixels = new Map<string, string>();
+    const mockCtx = {
+      fillStyle: '',
+      fillRect(x: number, y: number, w: number, h: number) {
+        for (let dy = 0; dy < h; dy += 1) {
+          for (let dx = 0; dx < w; dx += 1) {
+            pixels.set(`${x + dx},${y + dy}`, this.fillStyle);
+          }
+        }
+      },
+    } as unknown as CanvasRenderingContext2D;
+    const drew = drawCopperBlockSprite(mockCtx, spriteId);
+    assert.equal(drew, true, `expected drawCopperBlockSprite to render ${spriteId}`);
+    return pixels;
+  };
+
+  for (const item of b8.items) {
+    counts[item.rarity] += 1;
+    assert.equal(item.stockCount, 0);
+    assert.equal(item.sellPriceYen, 0, `expected zero buyback for ${item.id}`);
+    assert.ok(item.name.zhTW.length > 0);
+    assert.ok(item.name.ja.length > 0);
+    assert.ok(item.flavor.zhTW.length > 0);
+    assert.ok(item.flavor.ja.length > 0);
+    const parsed = parseCopperBlockSpriteId(item.visual.spriteId);
+    assert.ok(parsed, `invalid copper spriteId: ${item.visual.spriteId}`);
+    assert.equal(spriteIds.has(item.visual.spriteId), false, `duplicate spriteId ${item.visual.spriteId}`);
+    spriteIds.add(item.visual.spriteId);
+    const rendered = renderPixels(item.visual.spriteId);
+    assert.ok(rendered.size >= 20, `expected non-empty pixel sprite for ${item.id}, got ${rendered.size}`);
+  }
+
+  assert.deepEqual(counts, { N: 16, R: 64, SR: 64, SECRET: 6 });
+  assert.equal(spriteIds.size, 150);
+
+  // Every (shape, oxStage) waxed SR sprite keeps the unwaxed R base and adds only a subtle 1..6 px wax glint
+  for (const shape of COPPER_OXIDIZABLE_SHAPES) {
+    for (const stage of COPPER_OX_STAGES) {
+      const unwaxed = renderPixels(`mc_copper:${shape.id}:${stage.index}:0:none`);
+      const waxed = renderPixels(`mc_copper:${shape.id}:${stage.index}:1:none`);
+      const diffKeys = new Set<string>();
+      for (const [k, v] of unwaxed) {
+        if (waxed.get(k) !== v) diffKeys.add(k);
+      }
+      for (const [k, v] of waxed) {
+        if (unwaxed.get(k) !== v) diffKeys.add(k);
+      }
+      assert.ok(
+        diffKeys.size >= 1 && diffKeys.size <= 6,
+        `expected subtle wax diff (1..6 px) for ${shape.id}:${stage.index}, got ${diffKeys.size}`,
+      );
+    }
+  }
+
+  // Spot-check iconic items & O(1) lookups
+  const axe = getItemById(b8, 'b8_copper_axe');
+  assert.ok(axe);
+  assert.equal(axe.rarity, 'N');
+  assert.equal(findItemAcrossMachines(axe.id)?.machine.id, b8.id);
+
+  const wlwccs = getItemById(b8, 'b8_secret_wlwccs');
+  assert.ok(wlwccs);
+  assert.equal(wlwccs.rarity, 'SECRET');
+
+  const polished = getItemById(b8, 'b8_secret_polished_waxed_slab');
+  assert.ok(polished);
+  assert.equal(polished.rarity, 'SECRET');
+
+  const ultimate = getItemById(b8, 'b8_secret_ultimate_buff');
+  assert.ok(ultimate);
+  assert.equal(ultimate.rarity, 'SECRET');
+
+  const exposedWaxedStairs = getItemById(b8, 'b8_sr_cut_stairs_exposed_waxed');
+  assert.ok(exposedWaxedStairs);
+  assert.equal(exposedWaxedStairs.name.zhTW, '塗蠟的斑駁切製銅階梯');
+  assert.equal(exposedWaxedStairs.name.ja, '錆止めされた風化した切り込み入りの銅の階段');
+
+  // Extreme RNG proves pure weighted random with zero pity
+  const allFirst = expandMachineStock(b8, () => 0.0);
+  assert.equal(allFirst.length, 30);
+  assert.ok(allFirst.every((id) => id === b8.items[0].id));
+
+  const allLast = expandMachineStock(b8, () => 0.999999);
+  assert.equal(allLast.length, 30);
+  assert.ok(allLast.every((id) => id === b8.items[b8.items.length - 1].id));
+
+  const rng = makeSeededRng(19920808);
+  let nHits = 0;
+  let rHits = 0;
+  let srHits = 0;
+  let secretHits = 0;
+  const signatures = new Set<string>();
+  const trials = 150;
+  for (let i = 0; i < trials; i += 1) {
+    const drum = expandMachineStock(b8, rng);
+    assert.equal(drum.length, 30);
+    if (i < 20) signatures.add(drum.slice(0, 6).join(','));
+    for (const id of drum) {
+      const it = itemMap.get(id)!;
+      if (it.rarity === 'N') nHits += 1;
+      else if (it.rarity === 'R') rHits += 1;
+      else if (it.rarity === 'SR') srHits += 1;
+      else secretHits += 1;
+    }
+  }
+  assert.ok(signatures.size >= 18, `expected varied drums, got ${signatures.size}`);
+  const total = trials * 30;
+  assert.ok(nHits / total >= 0.46 && nHits / total <= 0.58, `N rate out of range: ${nHits / total}`);
+  assert.ok(rHits / total >= 0.27 && rHits / total <= 0.39, `R rate out of range: ${rHits / total}`);
+  assert.ok(srHits / total >= 0.09 && srHits / total <= 0.17, `SR rate out of range: ${srHits / total}`);
+  assert.ok(secretHits > 0, 'expected SECRET copper hits across 4,500 draws');
 });
 
 test('validateMachineDefinitions catches duplicate ids, wallSlot mismatch, bad random config, bad years, missing ja/zhTW, and invalid stock', () => {
@@ -518,7 +659,7 @@ test('validateMachineDefinitions catches duplicate ids, wallSlot mismatch, bad r
           flavor: { zhTW: '說明', ja: '説明' },
           stockCount: 0,
           dropWeight: 0,
-          sellPriceYen: 0,
+          sellPriceYen: -100,
           shell: { topColor: '#fff', bottomColor: '#000' },
           visual: { spriteId: 'item-1', accentColor: '#fff' },
         },

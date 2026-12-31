@@ -3,6 +3,7 @@ import { b2HeronPoses } from './b2-heron-poses.ts';
 import { b3WorldSeals } from './b3-world-seals.ts';
 import { b4WorldOwls } from './b4-world-owls.ts';
 import { b7TropicalFish } from './b7-tropical-fish.ts';
+import { b8CopperBlocks } from './b8-copper-blocks.ts';
 import { m05SkeletonTech } from './m05-skeleton-tech.ts';
 import { m06NambaKissaten } from './m06-namba-kissaten.ts';
 import { umiusiGtMachine } from './umiusi-gt.ts';
@@ -23,6 +24,7 @@ export const MACHINES: MachineDefinition[] = [
   b4WorldOwls,
   umiusiGtMachine,
   b7TropicalFish,
+  b8CopperBlocks,
   m05SkeletonTech,
   m06NambaKissaten,
 ];

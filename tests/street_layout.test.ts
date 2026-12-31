@@ -47,13 +47,14 @@ test('desktop 3-tier street layout fits 9x3 bank inside shutter with centered Ro
   const b4 = stations.find((st) => st.id === 'b4-world-owls');
   const b6 = stations.find((st) => st.id === 'umiusi-gt');
   const b7 = stations.find((st) => st.id === 'b7-tropical-fish');
+  const b8 = stations.find((st) => st.id === 'b8-copper-blocks');
   const c4 = stations.find((st) => st.id === 'm05-skeleton-tech');
   const c5 = stations.find((st) => st.id === 'm06-namba-kissaten');
   const soon = stations.find((st) => st.id === 'soon');
   const changer = stations.find((st) => st.id === 'changer');
   const bin = stations.find((st) => st.id === 'bin');
 
-  assert.ok(a4 && b2 && b3 && b4 && b6 && b7 && c4 && c5 && soon && changer && bin);
+  assert.ok(a4 && b2 && b3 && b4 && b6 && b7 && b8 && c4 && c5 && soon && changer && bin);
 
   // Explicit Row 0 placement: A4 directly above B4
   assert.equal(a4.row, 0);
@@ -88,6 +89,9 @@ test('desktop 3-tier street layout fits 9x3 bank inside shutter with centered Ro
   assert.equal(b7.row, 1);
   assert.equal(b7.col, 6);
   assert.equal(b7.slotCode, 'B7');
+  assert.equal(b8.row, 1);
+  assert.equal(b8.col, 7);
+  assert.equal(b8.slotCode, 'B8');
 
   // Explicit Row 2 (bottom tier) placement: C4 (skeleton tech), C5 (kissaten), followed by C6 (soon)
   assert.equal(c4.row, 2);
@@ -134,6 +138,7 @@ test('desktop hitTest matches middle-row interactive slots and ignores decorativ
   const b4 = stations.find((s) => s.id === 'b4-world-owls')!;
   const b6 = stations.find((s) => s.id === 'umiusi-gt')!;
   const b7 = stations.find((s) => s.id === 'b7-tropical-fish')!;
+  const b8 = stations.find((s) => s.id === 'b8-copper-blocks')!;
   const c4 = stations.find((s) => s.id === 'm05-skeleton-tech')!;
   const c5 = stations.find((s) => s.id === 'm06-namba-kissaten')!;
   const soon = stations.find((s) => s.id === 'soon')!;
@@ -146,6 +151,7 @@ test('desktop hitTest matches middle-row interactive slots and ignores decorativ
   assert.equal(renderer.hitTest(b4.x + 14, b4.y + 28)?.id, b4.id);
   assert.equal(renderer.hitTest(b6.x + 14, b6.y + 28)?.id, b6.id);
   assert.equal(renderer.hitTest(b7.x + 14, b7.y + 28)?.id, b7.id);
+  assert.equal(renderer.hitTest(b8.x + 14, b8.y + 28)?.id, b8.id);
   assert.equal(renderer.hitTest(c4.x + 14, c4.y + 28)?.id, c4.id);
   assert.equal(renderer.hitTest(c5.x + 14, c5.y + 28)?.id, c5.id);
   assert.equal(renderer.hitTest(soon.x + 14, soon.y + 28)?.id, 'soon');
@@ -346,7 +352,7 @@ test('desktop hover price tooltip renders on top-most LabelLayer after all stati
 
   const badgesBefore = before.filter((op) => op.kind === 'badge').map((op) => op.text);
   assert.equal(badgesBefore.length, 27, 'expected all 27 station code badges drawn before tooltip frame');
-  for (const code of ['A6', 'A7', 'B6', 'B7', 'C4', 'C5', 'C6']) {
+  for (const code of ['A6', 'A7', 'B6', 'B7', 'B8', 'C4', 'C5', 'C6']) {
     assert.ok(badgesBefore.includes(code), `expected ${code} badge before tooltip frame`);
   }
   assert.ok(

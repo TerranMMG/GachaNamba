@@ -309,7 +309,7 @@ export function sellDuplicateItem(
   sellPriceYen: number,
 ): GameState | null {
   const owned = state.inventory[itemId] ?? 0;
-  if (owned <= 0) return null;
+  if (owned <= 0 || sellPriceYen <= 0) return null;
   const coinReward = Math.max(1, Math.round(sellPriceYen / 100));
   const nextInventory = {
     ...state.inventory,

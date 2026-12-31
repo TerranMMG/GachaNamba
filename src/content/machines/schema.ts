@@ -93,7 +93,7 @@ export interface CapsuleItemDefinition {
   stockCount: number;
   /** Relative sampling weight used when machine.stockMode === 'random' (pure random, no pity/averaging) */
   dropWeight?: number;
-  /** Instant recycle/buyback value for duplicates (in JPY) */
+  /** Instant recycle/buyback value for duplicates in JPY (0 disables duplicate buyback) */
   sellPriceYen: number;
   shell: CapsuleShellStyle;
   visual: ItemVisualSpec;
@@ -335,8 +335,8 @@ export function validateMachineDefinitions(machines: MachineDefinition[]): strin
       } else {
         totalStock += item.stockCount;
       }
-      if (!Number.isInteger(item.sellPriceYen) || item.sellPriceYen <= 0) {
-        errors.push(`${ip}: sellPriceYen must be a positive integer.`);
+      if (!Number.isInteger(item.sellPriceYen) || item.sellPriceYen < 0) {
+        errors.push(`${ip}: sellPriceYen must be a non-negative integer.`);
       }
       if (!item.visual.spriteId.trim()) {
         errors.push(`${ip}: visual.spriteId must be non-empty.`);
