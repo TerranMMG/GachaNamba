@@ -561,6 +561,66 @@ test('B4 World Owls random-stock ¥300 drum spawns 30 capsules, handles 3 coins 
   assert.equal(migrated.drums[b4.id].length, 30);
 });
 
+test('B5 World Horses random-stock ¥300 drum spawns 30 capsules, handles 3 coins & ¥300 buyback, refills, and migrates older saves', () => {
+  const b5 = getMachineById('b5-world-horses')!;
+  assert.ok(b5, 'expected b5-world-horses machine');
+  let state = createInitialState('zh-TW', MACHINES, () => 0.42);
+  assert.equal(state.drums[b5.id].length, 30);
+
+  // Inserting 3 × ¥100 coins matches ¥300 price
+  for (let i = 0; i < 3; i += 1) {
+    const next = insertOneCoin(state);
+    assert.ok(next);
+    state = next;
+  }
+  assert.equal(state.coins100, 2);
+
+  // SR item buyback at ¥300 grants 3 coins
+  const srItem = b5.items.find((it) => it.id === 'b5_friesian')!;
+  assert.equal(srItem.sellPriceYen, 300);
+  state = completeCapsulePull(state, b5.id, srItem.id, MACHINES).state;
+  const sold = sellDuplicateItem(state, srItem.id, srItem.sellPriceYen);
+  assert.ok(sold);
+  assert.equal(sold.coins100, 5);
+  state = sold;
+
+  const sim = createDrumSimulation(b5, state.drums[b5.id]);
+  assert.equal(sim.capsules.length, 30);
+
+  for (let i = 0; i < 40; i += 1) {
+    stepDrumSimulation(sim, 1 / 60, { paddleAngleRad: i * 0.12, paddleSpeed: 2.0 });
+  }
+  for (const c of sim.capsules) {
+    assert.ok(c.x >= -1 && c.x <= 1, `x out of bounds: ${c.x}`);
+    assert.ok(c.y >= -1.1 && c.y <= 1.05, `y out of bounds: ${c.y}`);
+  }
+
+  let pulled = 0;
+  while (sim.capsules.length > 0) {
+    const cap = dispenseBottomCapsule(sim);
+    assert.ok(cap);
+    pulled += 1;
+  }
+  assert.equal(pulled, 30);
+  assert.equal(dispenseBottomCapsule(sim), null);
+
+  const freshIds = startWaterfallRefill(sim, b5, () => 0.999999);
+  assert.equal(freshIds.length, 30);
+  assert.ok(freshIds.every((id) => id === 'b5_akhal_teke'));
+  for (let i = 0; i < 160; i += 1) {
+    stepDrumSimulation(sim, 1 / 60);
+  }
+  assert.equal(sim.capsules.length, 30);
+  assert.equal(sim.pendingRefillIds.length, 0);
+
+  // Older save missing drums['b5-world-horses'] migrates gracefully with a 30-capsule random drum
+  const legacyRaw = JSON.parse(serializeState(state));
+  delete legacyRaw.drums[b5.id];
+  const migrated = deserializeState(JSON.stringify(legacyRaw), 'zh-TW', MACHINES);
+  assert.ok(migrated);
+  assert.equal(migrated.drums[b5.id].length, 30);
+});
+
 test('B8 Copper Blocks random-stock ¥100 drum blocks duplicate buyback, runs physics, refills, and migrates older saves', () => {
   const b8 = getMachineById('b8-copper-blocks')!;
   assert.ok(b8, 'expected b8-copper-blocks machine');

@@ -45,6 +45,7 @@ test('desktop 3-tier street layout fits 9x3 bank inside shutter with centered Ro
   const b2 = stations.find((st) => st.id === 'b2-heron-poses');
   const b3 = stations.find((st) => st.id === 'b3-world-seals');
   const b4 = stations.find((st) => st.id === 'b4-world-owls');
+  const b5 = stations.find((st) => st.id === 'b5-world-horses');
   const b6 = stations.find((st) => st.id === 'umiusi-gt');
   const b7 = stations.find((st) => st.id === 'b7-tropical-fish');
   const b8 = stations.find((st) => st.id === 'b8-copper-blocks');
@@ -54,7 +55,7 @@ test('desktop 3-tier street layout fits 9x3 bank inside shutter with centered Ro
   const changer = stations.find((st) => st.id === 'changer');
   const bin = stations.find((st) => st.id === 'bin');
 
-  assert.ok(a4 && b2 && b3 && b4 && b6 && b7 && b8 && c4 && c5 && soon && changer && bin);
+  assert.ok(a4 && b2 && b3 && b4 && b5 && b6 && b7 && b8 && c4 && c5 && soon && changer && bin);
 
   // Explicit Row 0 placement: A4 directly above B4
   assert.equal(a4.row, 0);
@@ -64,7 +65,7 @@ test('desktop 3-tier street layout fits 9x3 bank inside shutter with centered Ro
   assert.equal(a4.h, d.topH);
   assert.equal(a4.w, 28);
 
-  // Explicit Row 1 (middle tier) placement: B2, B3, B4 (owls), open B5, then B6, B7
+  // Explicit Row 1 (middle tier) placement: B2, B3, B4 (owls), B5 (horses), B6, B7, B8
   assert.equal(b2.row, 1);
   assert.equal(b2.col, 1);
   assert.equal(b2.slotCode, 'B2');
@@ -83,6 +84,12 @@ test('desktop 3-tier street layout fits 9x3 bank inside shutter with centered Ro
   assert.equal(b4.y, midY);
   assert.equal(b4.h, d.midH);
   assert.equal(b4.w, 28);
+  assert.equal(b5.row, 1);
+  assert.equal(b5.col, 4);
+  assert.equal(b5.slotCode, 'B5');
+  assert.equal(b5.y, midY);
+  assert.equal(b5.h, d.midH);
+  assert.equal(b5.w, 28);
   assert.equal(b6.row, 1);
   assert.equal(b6.col, 5);
   assert.equal(b6.slotCode, 'B6');
@@ -136,6 +143,7 @@ test('desktop hitTest matches middle-row interactive slots and ignores decorativ
   const b2 = stations.find((s) => s.id === 'b2-heron-poses')!;
   const b3 = stations.find((s) => s.id === 'b3-world-seals')!;
   const b4 = stations.find((s) => s.id === 'b4-world-owls')!;
+  const b5 = stations.find((s) => s.id === 'b5-world-horses')!;
   const b6 = stations.find((s) => s.id === 'umiusi-gt')!;
   const b7 = stations.find((s) => s.id === 'b7-tropical-fish')!;
   const b8 = stations.find((s) => s.id === 'b8-copper-blocks')!;
@@ -149,6 +157,7 @@ test('desktop hitTest matches middle-row interactive slots and ignores decorativ
   assert.equal(renderer.hitTest(b2.x + 14, b2.y + 28)?.id, b2.id);
   assert.equal(renderer.hitTest(b3.x + 14, b3.y + 28)?.id, b3.id);
   assert.equal(renderer.hitTest(b4.x + 14, b4.y + 28)?.id, b4.id);
+  assert.equal(renderer.hitTest(b5.x + 14, b5.y + 28)?.id, b5.id);
   assert.equal(renderer.hitTest(b6.x + 14, b6.y + 28)?.id, b6.id);
   assert.equal(renderer.hitTest(b7.x + 14, b7.y + 28)?.id, b7.id);
   assert.equal(renderer.hitTest(b8.x + 14, b8.y + 28)?.id, b8.id);
@@ -157,10 +166,9 @@ test('desktop hitTest matches middle-row interactive slots and ignores decorativ
   assert.equal(renderer.hitTest(soon.x + 14, soon.y + 28)?.id, 'soon');
   assert.equal(renderer.hitTest(bin.x + 10, bin.y + 20)?.id, 'bin');
 
-  // Unoccupied decorative top-row cells (A3, A5), vacated B5, bottom row C3 (y=240..298), and reserved Row 1 columns (B1, B9) return null
+  // Unoccupied decorative top-row cells (A3, A5), bottom row C3 (y=240..298), and reserved Row 1 columns (B1, B9) return null
   assert.equal(renderer.hitTest(b3.x + 14, 150), null);
   assert.equal(renderer.hitTest(b4.x + 28 + 14, 150), null);
-  assert.equal(renderer.hitTest(b4.x + 28 + 14, b4.y + 28), null);
   assert.equal(renderer.hitTest(b3.x + 14, 260), null);
   assert.equal(renderer.hitTest(STREET_LAYOUT.desktop.bankX + 14, b4.y + 28), null);
   assert.equal(renderer.hitTest(STREET_LAYOUT.desktop.bankX + 8 * 28 + 14, b4.y + 28), null);

@@ -57,7 +57,7 @@ test('registered MACHINES pass full schema validation', () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(
     MACHINES.map((m) => m.code),
-    ['A4', 'B2', 'B3', 'B4', 'B6', 'B7', 'B8', 'C4', 'C5'],
+    ['A4', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'C4', 'C5'],
   );
 });
 
@@ -268,6 +268,79 @@ test("B4 World Owls machine uses 7 owl puffballs + 1 SECRET Blakiston's Fish Owl
     totalSecrets += sCount;
     if (i < 30) {
       const sig = b4.items.map((it) => counts.get(it.id) ?? 0).join(',');
+      signatures.add(sig);
+    }
+  }
+
+  assert.ok(signatures.size >= 25, `expected varied random compositions, got ${signatures.size}`);
+  assert.equal(sawZeroSecretDrum, true, 'pure random must allow drums with 0 secrets (no pity)');
+  assert.equal(sawMultiSecretDrum, true, 'pure random must allow drums with 2+ secrets (no cap)');
+  const secretRate = totalSecrets / (trials * 30);
+  assert.ok(secretRate >= 0.02 && secretRate <= 0.09, `secret rate out of range: ${secretRate}`);
+});
+
+test('B5 World Horses machine uses 9 famous breeds + 1 SECRET Akhal-Teke at ¥300 with pure-random no-pity distribution', () => {
+  const b5 = getMachineById('b5-world-horses');
+  assert.ok(b5, 'expected B5 World Horses machine');
+  assert.equal(b5.code, 'B5');
+  assert.deepEqual(b5.wallSlot, { row: 1, col: 4 });
+  assert.equal(b5.year, 1997);
+  assert.equal(b5.priceYen, 300);
+  assert.equal(b5.stockMode, 'random');
+  assert.equal(b5.drumCapacity, 30);
+  assert.equal(getMachineDrumTotal(b5), 30);
+  assert.equal(b5.posterUrl, './assets/art/poster-b5-horses.png');
+  assert.ok(fs.existsSync(path.resolve('public', b5.posterUrl.slice(2))), 'poster-b5-horses.png must exist');
+  assert.equal(b5.items.length, 10);
+  assert.equal(getMachineTotalWeight(b5), 100);
+
+  const secrets = b5.items.filter((i) => i.rarity === 'SECRET');
+  assert.equal(secrets.length, 1);
+  assert.equal(secrets[0].id, 'b5_akhal_teke');
+  assert.equal(secrets[0].dropWeight, 5);
+
+  for (const item of b5.items) {
+    assert.equal(item.stockCount, 0);
+    assert.ok((item.dropWeight ?? 0) > 0);
+    assert.ok(item.name.zhTW.length > 0);
+    assert.ok(item.name.ja.length > 0);
+    assert.ok(item.flavor.zhTW.length > 0);
+    assert.ok(item.flavor.ja.length > 0);
+    assert.ok(item.visual.spriteUrl?.startsWith('./assets/items/b5-'), `expected relative b5 spriteUrl for ${item.id}`);
+    assert.ok(fs.existsSync(path.resolve('public', item.visual.spriteUrl!.slice(2))), `missing ${item.visual.spriteUrl}`);
+  }
+
+  // Extreme RNG proves ZERO pity and ZERO forced averaging/caps
+  const allFirst = expandMachineStock(b5, () => 0.0);
+  assert.equal(allFirst.length, 30);
+  assert.ok(allFirst.every((id) => id === 'b5_thoroughbred_bay'));
+
+  const allLast = expandMachineStock(b5, () => 0.999999);
+  assert.equal(allLast.length, 30);
+  assert.ok(allLast.every((id) => id === 'b5_akhal_teke'));
+
+  // Across 200 seeded drums, composition varies organically (can contain 0 or >=2 secrets)
+  const rng = makeSeededRng(19971019);
+  const signatures = new Set<string>();
+  let sawZeroSecretDrum = false;
+  let sawMultiSecretDrum = false;
+  let totalSecrets = 0;
+  const trials = 200;
+
+  for (let i = 0; i < trials; i += 1) {
+    const drum = expandMachineStock(b5, rng);
+    assert.equal(drum.length, 30);
+    const counts = new Map<string, number>();
+    let sCount = 0;
+    for (const id of drum) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      if (id === 'b5_akhal_teke') sCount += 1;
+    }
+    if (sCount === 0) sawZeroSecretDrum = true;
+    if (sCount >= 2) sawMultiSecretDrum = true;
+    totalSecrets += sCount;
+    if (i < 30) {
+      const sig = b5.items.map((it) => counts.get(it.id) ?? 0).join(',');
       signatures.add(sig);
     }
   }
