@@ -51,7 +51,7 @@ test('registered MACHINES pass full schema validation', () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(
     MACHINES.map((m) => m.code),
-    ['A4', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'],
+    ['A4', 'B2', 'B3', 'B4', 'B6', 'B7', 'C4', 'C5'],
   );
 });
 
@@ -200,17 +200,90 @@ test('B3 World Seals machine uses 7 seals + 1 SECRET orca with 30 fixed guarante
   }
 });
 
-test('existing machines B4 and B5 keep 7 items and 24 fixed capsules each', () => {
-  const b4 = getMachineById('m05-skeleton-tech');
-  const b5 = getMachineById('m06-namba-kissaten');
-  assert.ok(b4, 'expected B4 machine');
-  assert.ok(b5, 'expected B5 machine');
+test("B4 World Owls machine uses 7 owl puffballs + 1 SECRET Blakiston's Fish Owl at ¥300 with pure-random no-pity distribution", () => {
+  const b4 = getMachineById('b4-world-owls');
+  assert.ok(b4, 'expected B4 World Owls machine');
   assert.equal(b4.code, 'B4');
   assert.deepEqual(b4.wallSlot, { row: 1, col: 3 });
-  assert.equal(b5.code, 'B5');
-  assert.deepEqual(b5.wallSlot, { row: 1, col: 4 });
+  assert.equal(b4.year, 1996);
+  assert.equal(b4.priceYen, 300);
+  assert.equal(b4.stockMode, 'random');
+  assert.equal(b4.drumCapacity, 30);
+  assert.equal(getMachineDrumTotal(b4), 30);
+  assert.equal(b4.posterUrl, './assets/art/poster-b4-owls.png');
+  assert.ok(fs.existsSync(path.resolve('public', b4.posterUrl.slice(2))), 'poster-b4-owls.png must exist');
+  assert.equal(b4.items.length, 8);
+  assert.equal(getMachineTotalWeight(b4), 100);
 
-  for (const m of [b4, b5]) {
+  const secrets = b4.items.filter((i) => i.rarity === 'SECRET');
+  assert.equal(secrets.length, 1);
+  assert.equal(secrets[0].id, 'b4_fish_owl');
+  assert.equal(secrets[0].dropWeight, 5);
+
+  for (const item of b4.items) {
+    assert.equal(item.stockCount, 0);
+    assert.ok((item.dropWeight ?? 0) > 0);
+    assert.ok(item.name.zhTW.length > 0);
+    assert.ok(item.name.ja.length > 0);
+    assert.ok(item.flavor.zhTW.length > 0);
+    assert.ok(item.flavor.ja.length > 0);
+    assert.ok(item.visual.spriteUrl?.startsWith('./assets/items/b4-'), `expected relative b4 spriteUrl for ${item.id}`);
+    assert.ok(fs.existsSync(path.resolve('public', item.visual.spriteUrl!.slice(2))), `missing ${item.visual.spriteUrl}`);
+  }
+
+  // Extreme RNG proves ZERO pity and ZERO forced averaging/caps
+  const allFirst = expandMachineStock(b4, () => 0.0);
+  assert.equal(allFirst.length, 30);
+  assert.ok(allFirst.every((id) => id === 'b4_snowy_owl'));
+
+  const allLast = expandMachineStock(b4, () => 0.999999);
+  assert.equal(allLast.length, 30);
+  assert.ok(allLast.every((id) => id === 'b4_fish_owl'));
+
+  // Across 200 seeded drums, composition varies organically (can contain 0 or >=2 secrets)
+  const rng = makeSeededRng(19961128);
+  const signatures = new Set<string>();
+  let sawZeroSecretDrum = false;
+  let sawMultiSecretDrum = false;
+  let totalSecrets = 0;
+  const trials = 200;
+
+  for (let i = 0; i < trials; i += 1) {
+    const drum = expandMachineStock(b4, rng);
+    assert.equal(drum.length, 30);
+    const counts = new Map<string, number>();
+    let sCount = 0;
+    for (const id of drum) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      if (id === 'b4_fish_owl') sCount += 1;
+    }
+    if (sCount === 0) sawZeroSecretDrum = true;
+    if (sCount >= 2) sawMultiSecretDrum = true;
+    totalSecrets += sCount;
+    if (i < 30) {
+      const sig = b4.items.map((it) => counts.get(it.id) ?? 0).join(',');
+      signatures.add(sig);
+    }
+  }
+
+  assert.ok(signatures.size >= 25, `expected varied random compositions, got ${signatures.size}`);
+  assert.equal(sawZeroSecretDrum, true, 'pure random must allow drums with 0 secrets (no pity)');
+  assert.equal(sawMultiSecretDrum, true, 'pure random must allow drums with 2+ secrets (no cap)');
+  const secretRate = totalSecrets / (trials * 30);
+  assert.ok(secretRate >= 0.02 && secretRate <= 0.09, `secret rate out of range: ${secretRate}`);
+});
+
+test('existing machines C4 and C5 keep 7 items and 24 fixed capsules each', () => {
+  const c4 = getMachineById('m05-skeleton-tech');
+  const c5 = getMachineById('m06-namba-kissaten');
+  assert.ok(c4, 'expected C4 machine');
+  assert.ok(c5, 'expected C5 machine');
+  assert.equal(c4.code, 'C4');
+  assert.deepEqual(c4.wallSlot, { row: 2, col: 3 });
+  assert.equal(c5.code, 'C5');
+  assert.deepEqual(c5.wallSlot, { row: 2, col: 4 });
+
+  for (const m of [c4, c5]) {
     assert.equal(m.items.length, 7);
     assert.equal(getMachineDrumTotal(m), 24);
     assert.equal(m.items.filter((i) => i.rarity === 'SECRET').length, 1);

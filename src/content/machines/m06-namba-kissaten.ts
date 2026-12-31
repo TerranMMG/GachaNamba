@@ -2,8 +2,8 @@ import type { MachineDefinition } from './schema.ts';
 
 export const m06NambaKissaten: MachineDefinition = {
   id: 'm06-namba-kissaten',
-  code: 'B5',
-  wallSlot: { row: 1, col: 4 },
+  code: 'C5',
+  wallSlot: { row: 2, col: 4 },
   year: 1999,
   priceYen: 300,
   chassis: 'slim_twin',

@@ -2,8 +2,8 @@ import type { MachineDefinition } from './schema.ts';
 
 export const m05SkeletonTech: MachineDefinition = {
   id: 'm05-skeleton-tech',
-  code: 'B4',
-  wallSlot: { row: 1, col: 3 },
+  code: 'C4',
+  wallSlot: { row: 2, col: 3 },
   year: 1996,
   priceYen: 200,
   chassis: 'station_99',

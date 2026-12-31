@@ -1,6 +1,7 @@
 import { a4EggFighters } from './a4-egg-fighters.ts';
 import { b2HeronPoses } from './b2-heron-poses.ts';
 import { b3WorldSeals } from './b3-world-seals.ts';
+import { b4WorldOwls } from './b4-world-owls.ts';
 import { b7TropicalFish } from './b7-tropical-fish.ts';
 import { m05SkeletonTech } from './m05-skeleton-tech.ts';
 import { m06NambaKissaten } from './m06-namba-kissaten.ts';
@@ -19,10 +20,11 @@ export const MACHINES: MachineDefinition[] = [
   a4EggFighters,
   b2HeronPoses,
   b3WorldSeals,
-  m05SkeletonTech,
-  m06NambaKissaten,
+  b4WorldOwls,
   umiusiGtMachine,
   b7TropicalFish,
+  m05SkeletonTech,
+  m06NambaKissaten,
 ];
 
 export function getMachineById(id: string): MachineDefinition | undefined {

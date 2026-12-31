@@ -40,7 +40,7 @@ function matrix(
 }
 
 const PAINTERS: Record<string, SpritePainter> = {
-  // B4-01 Translucent purple digital pet egg
+  // C4-01 Translucent purple digital pet egg
   m05_pet(ctx) {
     const pal: Record<string, string> = {
       o: '#1a112b',
@@ -83,7 +83,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 9, 7, 1, 1, '#e6ffdc');
   },
 
-  // B4-02 Aqua translucent pocket pager
+  // C4-02 Aqua translucent pocket pager
   m05_pager(ctx) {
     const pal: Record<string, string> = {
       o: '#0e1f26',
@@ -119,7 +119,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 20, 0, 2, 2, '#ff6b9a');
   },
 
-  // B4-03 Amber translucent MiniDisc
+  // C4-03 Amber translucent MiniDisc
   m05_md(ctx) {
     const pal: Record<string, string> = {
       o: '#29150b',
@@ -157,7 +157,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 13, 6, 1, 6, '#ff91c7');
   },
 
-  // B4-04 Clear blue gamepad charm
+  // C4-04 Clear blue gamepad charm
   m05_pad(ctx) {
     const pal: Record<string, string> = {
       o: '#101830',
@@ -192,7 +192,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 8, 7, 8, 1, '#31a88e');
   },
 
-  // B4-05 Neon green cassette keychain
+  // C4-05 Neon green cassette keychain
   m05_tape(ctx) {
     const pal: Record<string, string> = {
       o: '#0c2418',
@@ -225,7 +225,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 2, 1, 3, 1, '#cfdbe8');
   },
 
-  // B4-06 Smoke handheld console
+  // C4-06 Smoke handheld console
   m05_handheld(ctx) {
     const pal: Record<string, string> = {
       o: '#12131f',
@@ -267,7 +267,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 14, 15, 2, 3, '#c7a454');
   },
 
-  // B4-SP Aurora glow-in-dark skeleton console
+  // C4-SP Aurora glow-in-dark skeleton console
   m05_aurora(ctx) {
     const pal: Record<string, string> = {
       o: '#1b3042',
@@ -308,7 +308,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 20, 17, 2, 1, '#fff48f');
   },
 
-  // B5-01 Melon cream soda
+  // C5-01 Melon cream soda
   m06_soda(ctx) {
     const pal: Record<string, string> = {
       o: '#1b1a29',
@@ -350,7 +350,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     ], pal);
   },
 
-  // B5-02 Namba takoyaki wooden boat
+  // C5-02 Namba takoyaki wooden boat
   m06_takoyaki(ctx) {
     const pal: Record<string, string> = {
       o: '#29150d',
@@ -387,7 +387,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 10, 0, 1, 3, '#fff9e6');
   },
 
-  // B5-03 Classic kissaten omurice
+  // C5-03 Classic kissaten omurice
   m06_omurice(ctx) {
     const pal: Record<string, string> = {
       o: '#2e1612',
@@ -419,7 +419,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 5, 11, 1, 1, '#7cf06e');
   },
 
-  // B5-04 Morning thick toast & coffee set
+  // C5-04 Morning thick toast & coffee set
   m06_toast(ctx) {
     const pal: Record<string, string> = {
       o: '#2b1911',
@@ -462,7 +462,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 18, 3, 1, 3, '#fff5e0');
   },
 
-  // B5-05 Showa pudding a la mode
+  // C5-05 Showa pudding a la mode
   m06_pudding(ctx) {
     const pal: Record<string, string> = {
       o: '#241418',
@@ -498,7 +498,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     ], pal);
   },
 
-  // B5-06 Glowing Junkissa mini signboard
+  // C5-06 Glowing Junkissa mini signboard
   m06_neon(ctx) {
     const pal: Record<string, string> = {
       o: '#1f0d24',
@@ -538,7 +538,7 @@ const PAINTERS: Record<string, SpritePainter> = {
     px(ctx, 20, 12, 1, 2, '#47f0ff');
   },
 
-  // B5-SP Solid Gold Takoyaki Signboard charm
+  // C5-SP Solid Gold Takoyaki Signboard charm
   m06_gold_tako(ctx) {
     const pal: Record<string, string> = {
       o: '#331d05',

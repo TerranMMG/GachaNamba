@@ -490,3 +490,63 @@ test('B2 Heron Poses random-stock ¥300 drum spawns 30 capsules, handles 3 coins
   assert.ok(migrated);
   assert.equal(migrated.drums[b2.id].length, 30);
 });
+
+test('B4 World Owls random-stock ¥300 drum spawns 30 capsules, handles 3 coins & ¥300 buyback, refills, and migrates older saves', () => {
+  const b4 = getMachineById('b4-world-owls')!;
+  assert.ok(b4, 'expected b4-world-owls machine');
+  let state = createInitialState('zh-TW', MACHINES, () => 0.42);
+  assert.equal(state.drums[b4.id].length, 30);
+
+  // Inserting 3 × ¥100 coins matches ¥300 price
+  for (let i = 0; i < 3; i += 1) {
+    const next = insertOneCoin(state);
+    assert.ok(next);
+    state = next;
+  }
+  assert.equal(state.coins100, 2);
+
+  // SR item buyback at ¥300 grants 3 coins
+  const srItem = b4.items.find((it) => it.id === 'b4_great_grey_owl')!;
+  assert.equal(srItem.sellPriceYen, 300);
+  state = completeCapsulePull(state, b4.id, srItem.id, MACHINES).state;
+  const sold = sellDuplicateItem(state, srItem.id, srItem.sellPriceYen);
+  assert.ok(sold);
+  assert.equal(sold.coins100, 5);
+  state = sold;
+
+  const sim = createDrumSimulation(b4, state.drums[b4.id]);
+  assert.equal(sim.capsules.length, 30);
+
+  for (let i = 0; i < 40; i += 1) {
+    stepDrumSimulation(sim, 1 / 60, { paddleAngleRad: i * 0.12, paddleSpeed: 2.0 });
+  }
+  for (const c of sim.capsules) {
+    assert.ok(c.x >= -1 && c.x <= 1, `x out of bounds: ${c.x}`);
+    assert.ok(c.y >= -1.1 && c.y <= 1.05, `y out of bounds: ${c.y}`);
+  }
+
+  let pulled = 0;
+  while (sim.capsules.length > 0) {
+    const cap = dispenseBottomCapsule(sim);
+    assert.ok(cap);
+    pulled += 1;
+  }
+  assert.equal(pulled, 30);
+  assert.equal(dispenseBottomCapsule(sim), null);
+
+  const freshIds = startWaterfallRefill(sim, b4, () => 0.999999);
+  assert.equal(freshIds.length, 30);
+  assert.ok(freshIds.every((id) => id === 'b4_fish_owl'));
+  for (let i = 0; i < 160; i += 1) {
+    stepDrumSimulation(sim, 1 / 60);
+  }
+  assert.equal(sim.capsules.length, 30);
+  assert.equal(sim.pendingRefillIds.length, 0);
+
+  // Older save missing drums['b4-world-owls'] migrates gracefully with a 30-capsule random drum
+  const legacyRaw = JSON.parse(serializeState(state));
+  delete legacyRaw.drums[b4.id];
+  const migrated = deserializeState(JSON.stringify(legacyRaw), 'zh-TW', MACHINES);
+  assert.ok(migrated);
+  assert.equal(migrated.drums[b4.id].length, 30);
+});
