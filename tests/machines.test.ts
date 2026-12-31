@@ -57,7 +57,7 @@ test('registered MACHINES pass full schema validation', () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(
     MACHINES.map((m) => m.code),
-    ['A4', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'C4', 'C5'],
+    ['A4', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'C4', 'C5', 'C6'],
   );
 });
 
@@ -533,11 +533,11 @@ test('B7 Tropical Fish includes all 3,072 MC variants with verified rarities, O(
   assert.ok(secretHits > 0, 'expected SECRET black-fish hits across 3,600 draws');
 });
 
-test('B8 Copper Blocks includes 150 MC parody variants, zero buyback, subtle wax glint diffs, and pure-random draws', () => {
+test('C6 Copper Blocks includes 150 MC parody variants, zero buyback, subtle wax glint diffs, and pure-random draws', () => {
   const b8 = getMachineById('b8-copper-blocks');
-  assert.ok(b8, 'expected B8 Copper Blocks machine');
-  assert.equal(b8.code, 'B8');
-  assert.deepEqual(b8.wallSlot, { row: 1, col: 7 });
+  assert.ok(b8, 'expected C6 Copper Blocks machine');
+  assert.equal(b8.code, 'C6');
+  assert.deepEqual(b8.wallSlot, { row: 2, col: 5 });
   assert.equal(b8.year, 1992);
   assert.equal(b8.priceYen, 100);
   assert.equal(b8.stockMode, 'random');

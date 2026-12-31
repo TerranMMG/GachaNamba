@@ -26,9 +26,9 @@ export const MACHINES: MachineDefinition[] = [
   b5WorldHorses,
   umiusiGtMachine,
   b7TropicalFish,
-  b8CopperBlocks,
   m05SkeletonTech,
   m06NambaKissaten,
+  b8CopperBlocks,
 ];
 
 export function getMachineById(id: string): MachineDefinition | undefined {

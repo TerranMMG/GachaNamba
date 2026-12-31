@@ -393,8 +393,8 @@ function buildCopperBlockItems(): CapsuleItemDefinition[] {
 
 export const b8CopperBlocks: MachineDefinition = {
   id: 'b8-copper-blocks',
-  code: 'B8',
-  wallSlot: { row: 1, col: 7 },
+  code: 'C6',
+  wallSlot: { row: 2, col: 5 },
   year: 1992,
   priceYen: 100,
   chassis: 'station_99',

@@ -16,7 +16,7 @@ Adding a brand-new gachapon machine or replacing toy artwork takes only a few mi
 Copy `src/content/machines/m05-skeleton-tech.ts` to a new file such as `src/content/machines/m01-rubber-wrestler.ts` and customize:
 
 - `id`: unique machine identifier (e.g. `'m01-rubber-wrestler'`)
-- `code`: display stamp matching the 3×9 wall code (e.g. `'A4'`, `'B2'`, `'B3'`, `'B4'`, `'B5'`, `'B6'`, `'B7'`, `'B8'`, `'C4'`, `'C5'`)
+- `code`: display stamp matching the 3×9 wall code (e.g. `'A4'`, `'B2'`, `'B3'`, `'B4'`, `'B5'`, `'B6'`, `'B7'`, `'C4'`, `'C5'`, `'C6'`)
 - `wallSlot` (optional): explicit `{ row: 0 | 1 | 2, col: 0..8 }` (`A`–`C`, `1`–`9`) on the 27-slot storefront wall
 - `year`: `1982`–`1999`
 - `priceYen`: `100`, `200`, or `300`
@@ -75,7 +75,7 @@ npm run typecheck && npm test && npm run build
 复制 `src/content/machines/m05-skeleton-tech.ts` 为例如 `src/content/machines/m01-rubber-wrestler.ts`，按需修改：
 
 - `id`：全局唯一机台 ID（如 `'m01-rubber-wrestler'`）
-- `code`：对应 3×9 机台墙编号印章（如 `'A4'`、`'B2'`、`'B3'`、`'B4'`、`'B5'`、`'B6'`、`'B7'`、`'B8'`、`'C4'`、`'C5'`）
+- `code`：对应 3×9 机台墙编号印章（如 `'A4'`、`'B2'`、`'B3'`、`'B4'`、`'B5'`、`'B6'`、`'B7'`、`'C4'`、`'C5'`、`'C6'`）
 - `wallSlot`（可选）：显式指定 27 位机台墙坐标 `{ row: 0 | 1 | 2, col: 0..8 }`（行 `A`–`C`，列 `1`–`9`）
 - `year`：年份（`1982`–`1999`）
 - `priceYen`：单次价格（`100` / `200` / `300`）

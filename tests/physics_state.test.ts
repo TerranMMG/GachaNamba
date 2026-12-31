@@ -621,7 +621,7 @@ test('B5 World Horses random-stock ¥300 drum spawns 30 capsules, handles 3 coin
   assert.equal(migrated.drums[b5.id].length, 30);
 });
 
-test('B8 Copper Blocks random-stock ¥100 drum blocks duplicate buyback, runs physics, refills, and migrates older saves', () => {
+test('C6 Copper Blocks random-stock ¥100 drum blocks duplicate buyback, runs physics, refills, and migrates older saves', () => {
   const b8 = getMachineById('b8-copper-blocks')!;
   assert.ok(b8, 'expected b8-copper-blocks machine');
   let state = createInitialState('zh-TW', MACHINES, () => 0.42);
