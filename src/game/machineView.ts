@@ -115,6 +115,86 @@ function drawRoundedRect(
   }
 }
 
+export interface CoinMeterPip {
+  cx: number;
+  cy: number;
+  outerR: number;
+  innerR: number;
+}
+
+export interface CoinMeterLayout {
+  blueLabel: { x: number; y: number; size: number; maxWidth: number };
+  redLabel: { x: number; y: number; size: number; maxWidth: number };
+  countBox: { x: number; y: number; w: number; h: number };
+  countLabel: { x: number; y: number; size: number; maxWidth: number };
+  ledBar: { x: number; y: number; w: number; h: number };
+  pips: CoinMeterPip[];
+}
+
+export function computeCoinMeterLayout(
+  cab: { x: number; y: number; w: number; h: number },
+  mobile: boolean,
+  totalCoinsNeeded: number,
+): CoinMeterLayout {
+  const a = BANDAI_ANCHORS;
+  const tileMaxW = Math.max(8, a.blueCoinCircle.r * 2 * cab.w - (mobile ? 3 : 2));
+  const tileSize = mobile ? 8.2 : 5.2;
+  const countBox = {
+    x: cab.x + a.meterBox.x * cab.w,
+    y: cab.y + a.meterBox.y * cab.h,
+    w: a.meterBox.w * cab.w,
+    h: a.meterBox.h * cab.h,
+  };
+  const ledBar = {
+    x: Math.round(cab.x + a.coinLedBar.x * cab.w),
+    y: Math.round(cab.y + a.coinLedBar.y * cab.h),
+    w: Math.round(a.coinLedBar.w * cab.w),
+    h: Math.round(a.coinLedBar.h * cab.h),
+  };
+  const count = Math.max(1, Math.round(totalCoinsNeeded));
+  const outerR = mobile ? 4 : 2;
+  const innerR = mobile ? 3 : 1;
+  const preferredPitch = mobile ? 14 : 8;
+  const innerPad = (mobile ? 4 : 2) + outerR;
+  const usableSpan = Math.max(0, ledBar.w - innerPad * 2);
+  const pitch = count > 1 ? Math.min(preferredPitch, usableSpan / (count - 1)) : 0;
+  const centerX = ledBar.x + (ledBar.w - 1) / 2;
+  const centerY = ledBar.y + (ledBar.h - 1) / 2;
+  const startX = centerX - ((count - 1) * pitch) / 2;
+  const pips: CoinMeterPip[] = [];
+  for (let i = 0; i < count; i += 1) {
+    pips.push({
+      cx: Math.round(startX + i * pitch),
+      cy: Math.round(centerY),
+      outerR,
+      innerR,
+    });
+  }
+  return {
+    blueLabel: {
+      x: cab.x + a.blueCoinCircle.cx * cab.w,
+      y: cab.y + a.blueCoinCircle.cy * cab.h,
+      size: tileSize,
+      maxWidth: tileMaxW,
+    },
+    redLabel: {
+      x: cab.x + a.redCoinCircle.cx * cab.w,
+      y: cab.y + a.redCoinCircle.cy * cab.h,
+      size: tileSize,
+      maxWidth: tileMaxW,
+    },
+    countBox,
+    countLabel: {
+      x: countBox.x + countBox.w / 2,
+      y: countBox.y + countBox.h * 0.54,
+      size: mobile ? 8.8 : 5.8,
+      maxWidth: countBox.w - (mobile ? 6 : 4),
+    },
+    ledBar,
+    pips,
+  };
+}
+
 export class MachineViewRenderer {
   hitAreas: MachineHitAreas = {
     coinSlot: { x: 0, y: 0, w: 0, h: 0 },
@@ -511,32 +591,58 @@ export class MachineViewRenderer {
     const totalCoinsNeeded = Math.round(machine.priceYen / 100);
     const paidCoins = Math.round(coinsInsertedYen / 100);
 
-    // Top-left blue "100円" dot & coin count meter box
-    labels.drawText('100', cab.x + a.blueCoinCircle.cx * cab.w, cab.y + a.blueCoinCircle.cy * cab.h, {
-      size: mobile ? 8.2 : 5.2,
+    // Top-left stacked coin indicator: [100 | 圓/円] -> [N枚 / Nまい] -> [recessed LED bar]
+    const meter = computeCoinMeterLayout(cab, mobile, totalCoinsNeeded);
+    labels.drawText('100', meter.blueLabel.x, meter.blueLabel.y, {
+      size: meter.blueLabel.size,
       color: '#ffffff',
       align: 'center',
       baseline: 'middle',
       bold: true,
+      maxWidth: meter.blueLabel.maxWidth,
     });
-    const mBox = {
-      x: cab.x + a.meterBox.x * cab.w,
-      y: cab.y + a.meterBox.y * cab.h,
-      w: a.meterBox.w * cab.w,
-      h: a.meterBox.h * cab.h,
-    };
-    labels.drawText(`${totalCoinsNeeded}${s.canvasCoinUnit}`, mBox.x + 3, mBox.y + mBox.h / 2, {
-      size: mobile ? 8.4 : 5.6,
-      color: '#182038',
+    labels.drawText(s.canvasYenUnit, meter.redLabel.x, meter.redLabel.y, {
+      size: meter.redLabel.size,
+      color: '#ffffff',
+      align: 'center',
       baseline: 'middle',
       bold: true,
+      maxWidth: meter.redLabel.maxWidth,
     });
-    for (let i = 0; i < totalCoinsNeeded; i += 1) {
+    labels.drawText(`${totalCoinsNeeded}${s.canvasCoinUnit}`, meter.countLabel.x, meter.countLabel.y, {
+      size: meter.countLabel.size,
+      color: '#182038',
+      align: 'center',
+      baseline: 'middle',
+      bold: true,
+      maxWidth: meter.countLabel.maxWidth,
+    });
+    drawBevelBox(
+      ctx,
+      meter.ledBar.x,
+      meter.ledBar.y,
+      meter.ledBar.w,
+      meter.ledBar.h,
+      '#222838',
+      '#151924',
+      '#4b556b',
+      '#4f4a45',
+    );
+    meter.pips.forEach((pip, i) => {
       const lit = i < paidCoins || unlocked;
-      const pipX = mBox.x + mBox.w - 5 - (totalCoinsNeeded - 1 - i) * (mobile ? 9 : 6);
-      drawPixelCircle(ctx, pipX, mBox.y + mBox.h / 2, mobile ? 3 : 2, '#1d2438');
-      drawPixelCircle(ctx, pipX, mBox.y + mBox.h / 2, mobile ? 2 : 1.3, lit ? '#49e67c' : '#7b87a0');
-    }
+      drawPixelCircle(ctx, pip.cx, pip.cy, pip.outerR, '#111521');
+      drawPixelCircle(ctx, pip.cx, pip.cy, pip.innerR, lit ? '#49e67c' : '#58647c');
+      if (lit) {
+        fillPx(
+          ctx,
+          pip.cx - (mobile ? 1 : 0),
+          pip.cy - 1,
+          mobile ? 2 : 1,
+          mobile ? 2 : 1,
+          '#c9ffdc',
+        );
+      }
+    });
 
     // Top-center blue arrow pill ("投幣口" / "投入")
     labels.drawText(

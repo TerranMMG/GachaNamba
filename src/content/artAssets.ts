@@ -44,9 +44,10 @@ export const BANDAI_LOWER_ASPECT = 28 / 58;
 export const BANDAI_ANCHORS = {
   dome: { x: 0.038, y: 0.082, w: 0.924, h: 0.376 },
   poster: { x: 0.115, y: 0.088, w: 0.77, h: 0.237 },
-  blueCoinCircle: { cx: 0.1978, cy: 0.4709, r: 0.038 },
-  redCoinCircle: { cx: 0.2802, cy: 0.4709, r: 0.038 },
+  blueCoinCircle: { cx: 0.1978, cy: 0.4724, r: 0.038 },
+  redCoinCircle: { cx: 0.2857, cy: 0.4724, r: 0.038 },
   meterBox: { x: 0.1648, y: 0.4942, w: 0.1593, h: 0.0378 },
+  coinLedBar: { x: 0.1593, y: 0.5378, w: 0.1703, h: 0.032 },
   arrowPill: { x: 0.4066, y: 0.4593, w: 0.1813, h: 0.032 },
   coinSlot: { cx: 0.7005, cy: 0.5073, r: 0.063 },
   returnBtn: { x: 0.7967, y: 0.5029, w: 0.0714, h: 0.0727 },

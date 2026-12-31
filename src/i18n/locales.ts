@@ -134,6 +134,7 @@ export interface UiStrings {
   canvasApplianceSign: string;
   canvasCaution: string;
   canvasTurnGuide: string;
+  canvasYenUnit: string;
   canvasCoinUnit: string;
 }
 
@@ -286,6 +287,7 @@ const ZH_TW: UiStrings = {
   canvasApplianceSign: '家電',
   canvasCaution: '注意',
   canvasTurnGuide: '投幣右轉',
+  canvasYenUnit: '圓',
   canvasCoinUnit: '枚',
 };
 
@@ -438,6 +440,7 @@ const JA: UiStrings = {
   canvasApplianceSign: '家電',
   canvasCaution: '注意',
   canvasTurnGuide: '右へ回す',
+  canvasYenUnit: '円',
   canvasCoinUnit: 'まい',
 };
 
