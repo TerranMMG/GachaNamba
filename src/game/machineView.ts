@@ -195,6 +195,37 @@ export function computeCoinMeterLayout(
   };
 }
 
+export interface CrankProgressArc {
+  cx: number;
+  cy: number;
+  radius: number;
+  lineWidth: number;
+  innerEdgeRadius: number;
+  outerEdgeRadius: number;
+}
+
+export function computeCrankProgressArc(
+  cab: { x: number; y: number; w: number; h: number },
+  mobile: boolean,
+): CrankProgressArc {
+  const a = BANDAI_ANCHORS;
+  const cx = cab.x + a.crank.cx * cab.w;
+  const cy = cab.y + a.crank.cy * cab.h;
+  const crankOuterR = a.crank.outerR * cab.w;
+  // Embed cleanly on the outer rim of the blue crank bezel (inside its dark outline,
+  // outside the yellow directional arrows) so it never encroaches on leftSticker or coinLedBar.
+  const radius = crankOuterR - (mobile ? 0.8 : 0.45);
+  const lineWidth = mobile ? 3.0 : 1.8;
+  return {
+    cx,
+    cy,
+    radius,
+    lineWidth,
+    innerEdgeRadius: radius - lineWidth / 2,
+    outerEdgeRadius: radius + lineWidth / 2,
+  };
+}
+
 export class MachineViewRenderer {
   hitAreas: MachineHitAreas = {
     coinSlot: { x: 0, y: 0, w: 0, h: 0 },
@@ -742,17 +773,20 @@ export class MachineViewRenderer {
 
     // ── 7. 360° Rotating Sculpted White Bandai Turn-Knob inside Blue Ring ──
     if (unlocked && crank.angleDeg > 0) {
+      const progressArc = computeCrankProgressArc(cab, mobile);
+      ctx.save();
       ctx.strokeStyle = crank.jammed ? '#ff4f6e' : '#49e67c';
-      ctx.lineWidth = mobile ? 5 : 3.5;
+      ctx.lineWidth = progressArc.lineWidth;
       ctx.beginPath();
       ctx.arc(
-        crankCx,
-        crankCy,
-        crankOuterR + 3,
+        progressArc.cx,
+        progressArc.cy,
+        progressArc.radius,
         -Math.PI / 2,
         -Math.PI / 2 + (crank.angleDeg * Math.PI) / 180,
       );
       ctx.stroke();
+      ctx.restore();
     }
 
     const rad = (crank.angleDeg * Math.PI) / 180;

@@ -6,7 +6,11 @@ import type { LocaleCode } from '../src/content/machines/schema.ts';
 import { createDrumSimulation } from '../src/engine/capsulePhysics.ts';
 import { CrankController } from '../src/engine/crankInput.ts';
 import type { LabelLayer, LabelTextOptions } from '../src/engine/labelLayer.ts';
-import { MachineViewRenderer, computeCoinMeterLayout } from '../src/game/machineView.ts';
+import {
+  MachineViewRenderer,
+  computeCoinMeterLayout,
+  computeCrankProgressArc,
+} from '../src/game/machineView.ts';
 import type { PullPhase } from '../src/game/machineView.ts';
 import { createInitialState } from '../src/game/state.ts';
 
@@ -262,6 +266,150 @@ test('MachineViewRenderer renders localized stacked coin meter text and accurate
         );
         assert.equal(unlitCount, totalCoins - st.expectedLit);
       }
+    }
+  } finally {
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document;
+    else (globalThis as { document?: unknown }).document = prevDocument;
+  }
+});
+
+function distPointToRect(
+  px: number,
+  py: number,
+  rect: { x: number; y: number; w: number; h: number },
+): number {
+  const nx = Math.max(rect.x, Math.min(px, rect.x + rect.w));
+  const ny = Math.max(rect.y, Math.min(py, rect.y + rect.h));
+  return Math.hypot(nx - px, ny - py);
+}
+
+test('computeCrankProgressArc stays clear of leftSticker, coinLedBar, cautionSticker, and yellow arrows', () => {
+  const a = BANDAI_ANCHORS;
+  for (const vp of VIEWPORTS) {
+    const arc = computeCrankProgressArc(vp.cab, vp.mobile);
+    const meter = computeCoinMeterLayout(vp.cab, vp.mobile, 3);
+    const leftStickerAnchor = {
+      x: vp.cab.x + a.leftSticker.x * vp.cab.w,
+      y: vp.cab.y + a.leftSticker.y * vp.cab.h,
+      w: a.leftSticker.w * vp.cab.w,
+      h: a.leftSticker.h * vp.cab.h,
+    };
+    // Exact painted border from capsule-station-chassis.png (x=19..55, y=202..230 on 182x344)
+    const leftStickerSprite = {
+      x: vp.cab.x + (19 / 182) * vp.cab.w,
+      y: vp.cab.y + (202 / 344) * vp.cab.h,
+      w: (36 / 182) * vp.cab.w,
+      h: (28 / 344) * vp.cab.h,
+    };
+    const cautionRect = {
+      x: vp.cab.x + a.cautionSticker.x * vp.cab.w,
+      y: vp.cab.y + a.cautionSticker.y * vp.cab.h,
+      w: a.cautionSticker.w * vp.cab.w,
+      h: a.cautionSticker.h * vp.cab.h,
+    };
+
+    const minLeftGap = vp.mobile ? 2.5 : 1.5;
+    const minLedGap = vp.mobile ? 2.2 : 1.2;
+
+    assert.ok(
+      distPointToRect(arc.cx, arc.cy, leftStickerAnchor) - arc.outerEdgeRadius >= minLeftGap,
+      `${vp.name}: crank arc must clear leftSticker anchor rect`,
+    );
+    assert.ok(
+      distPointToRect(arc.cx, arc.cy, leftStickerSprite) - arc.outerEdgeRadius >= minLeftGap,
+      `${vp.name}: crank arc must clear leftSticker sprite border`,
+    );
+    assert.ok(
+      distPointToRect(arc.cx, arc.cy, meter.ledBar) - arc.outerEdgeRadius >= minLedGap,
+      `${vp.name}: crank arc must clear coinLedBar`,
+    );
+    assert.ok(
+      distPointToRect(arc.cx, arc.cy, cautionRect) - arc.outerEdgeRadius >= minLeftGap,
+      `${vp.name}: crank arc must clear cautionSticker`,
+    );
+    assert.ok(
+      arc.innerEdgeRadius >= (32.4 / 182) * vp.cab.w,
+      `${vp.name}: crank arc inner edge must stay outside yellow arrow zone`,
+    );
+  }
+
+  // Verify MachineViewRenderer.render strokes the crank arc with the exact helper geometry
+  const machine = MACHINES.find((m) => m.priceYen === 100)!;
+  const prevDocument = (globalThis as { document?: unknown }).document;
+  (globalThis as { document?: unknown }).document = {
+    createElement: () => ({ width: 24, height: 24, getContext: () => null }),
+  };
+
+  try {
+    for (const vp of VIEWPORTS) {
+      const renderer = new MachineViewRenderer();
+      const state = createInitialState('zh-TW', MACHINES);
+      const sim = createDrumSimulation(machine, state.drums[machine.id]);
+      const crank = new CrankController();
+      crank.angleDeg = 300;
+      const arcCalls: Array<{ cx: number; cy: number; r: number; lineWidth: number; strokeStyle: string }> = [];
+      const noop = () => {};
+      const ctx = {
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        globalAlpha: 1,
+        imageSmoothingEnabled: false,
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: noop,
+        beginPath: noop,
+        rect: noop,
+        arc: (cx: number, cy: number, r: number) => {
+          arcCalls.push({
+            cx,
+            cy,
+            r,
+            lineWidth: Number(ctx.lineWidth),
+            strokeStyle: String(ctx.strokeStyle),
+          });
+        },
+        ellipse: noop,
+        clip: noop,
+        moveTo: noop,
+        lineTo: noop,
+        quadraticCurveTo: noop,
+        closePath: noop,
+        fill: noop,
+        stroke: noop,
+        strokeRect: noop,
+        drawImage: noop,
+        fillRect: noop,
+      } as unknown as CanvasRenderingContext2D;
+      const { labels } = createMockLabels();
+
+      renderer.render(
+        ctx,
+        labels,
+        vp.mobile ? 360 : 640,
+        vp.mobile ? 640 : 360,
+        vp.mobile,
+        machine,
+        state,
+        sim,
+        crank,
+        'cranking',
+        100,
+        null,
+        0,
+      );
+
+      const expected = computeCrankProgressArc(renderer.hitAreas.cabinet, vp.mobile);
+      const match = arcCalls.find(
+        (c) =>
+          c.strokeStyle === '#49e67c' &&
+          Math.abs(c.cx - expected.cx) < 1e-6 &&
+          Math.abs(c.cy - expected.cy) < 1e-6 &&
+          Math.abs(c.r - expected.radius) < 1e-6 &&
+          Math.abs(c.lineWidth - expected.lineWidth) < 1e-6,
+      );
+      assert.ok(match, `${vp.name}: expected green crank progress arc matching computeCrankProgressArc`);
     }
   } finally {
     if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document;
